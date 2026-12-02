@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-extension</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>test-bootable-extension-runtime</artifactId>
+    <packaging>jar</packaging>
+
+    <name>Test Bootable Extension Runtime</name>
+    <description>Jakarta EE 11 runtime module (CDI) whose deployment is packaged, together with a provisioned
+        WildFly server, into an executable bootable JAR that the test extension can start.</description>
+
+    <properties>
+        <version.wildfly-maven-plugin>6.2.0.Final</version.wildfly-maven-plugin>
+        <version.maven-compiler-plugin>3.13.0</version.maven-compiler-plugin>
+        <bootable.jar.name>${project.artifactId}-bootable.jar</bootable.jar.name>
+    </properties>
+
+    <dependencies>
+        <!-- Jakarta EE 11 platform API (includes CDI 4.1); provided by the server at runtime -->
+        <dependency>
+            <groupId>jakarta.platform</groupId>
+            <artifactId>jakarta.jakartaee-api</artifactId>
+            <version>${jakartaee.version}</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>${version.maven-compiler-plugin}</version>
+            </plugin>
+
+            <!--
+                Packages this module's CDI deployment together with a provisioned WildFly server (cdi +
+                web-server + deployment-scanner + management layers) into an executable bootable JAR:
+                target/test-bootable-extension-runtime-bootable.jar
+                The management layer exposes the HTTP management interface on 9990, which matches the
+                managementPort default of @BootableExtension in the core module. Run with: mvn package
+            -->
+            <plugin>
+                <groupId>org.wildfly.plugins</groupId>
+                <artifactId>wildfly-maven-plugin</artifactId>
+                <version>${version.wildfly-maven-plugin}</version>
+                <configuration>
+                    <feature-packs>
+                        <feature-pack>
+                            <location>org.wildfly:wildfly-galleon-pack:${version.wildfly}</location>
+                        </feature-pack>
+                    </feature-packs>
+                    <layers>
+                        <enabled>cdi</enabled>
+                        <!-- EE core + web stack (ee subsystem, naming, undertow/servlet); also satisfies the
+                             http-upgrade-registry dependency of the provisioned remoting connector -->
+                        <enabled>web-server</enabled>
+                        <enabled>deployment-scanner</enabled>
+                        <!-- provides the HTTP management interface; without it the server has no management
+                             endpoint and the extension cannot do its graceful :shutdown -->
+                        <enabled>management</enabled>
+                    </layers>
+                    <!-- re-provision on every run; otherwise a stale target/server is reused -->
+                    <overwrite-provisioned-server>true</overwrite-provisioned-server>
+                    <bootable-jar>true</bootable-jar>
+                    <bootable-jar-name>${bootable.jar.name}</bootable-jar-name>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>build-bootable-jar</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>package</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

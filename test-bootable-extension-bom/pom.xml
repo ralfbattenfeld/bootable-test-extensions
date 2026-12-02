@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-extension</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>test-bootable-extension-bom</artifactId>
+    <packaging>pom</packaging>
+
+    <name>Test Bootable Extension BOM</name>
+    <description>Bill of Materials for the bootable test extension. Import this BOM in your
+        &lt;dependencyManagement&gt; to use the extension modules, and the WildFly / Jakarta EE stack
+        they are built against, without declaring versions yourself.</description>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- This project's own artifacts -->
+            <dependency>
+                <groupId>${project.groupId}</groupId>
+                <artifactId>test-bootable-extension-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>${project.groupId}</groupId>
+                <artifactId>test-bootable-extension-runtime</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <!-- Jakarta EE 11 platform (CDI 4.1, servlet, etc.) -->
+            <dependency>
+                <groupId>jakarta.platform</groupId>
+                <artifactId>jakarta.jakartaee-bom</artifactId>
+                <version>${jakartaee.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- WildFly EE stack + tooling, aligned with the feature pack used by the runtime module -->
+            <dependency>
+                <groupId>org.wildfly.bom</groupId>
+                <artifactId>wildfly-ee-with-tools</artifactId>
+                <version>${version.wildfly}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+</project>

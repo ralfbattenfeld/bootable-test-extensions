@@ -1,0 +1,17 @@
+# IDE
+.idea/
+*.iml
+*.iws
+
+# Build
+target/
+*.jar
+*.war
+*.ear
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
