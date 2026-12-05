@@ -31,6 +31,21 @@
             <version>${jakartaee.version}</version>
             <scope>provided</scope>
         </dependency>
+
+        <!-- JUnit 5 + the extension (annotations, BootableJunit5Runner, BootableRunner) that starts
+             the bootable JAR around the integration tests; brings the wildfly launcher,
+             controller-client and plugin-tools transitively -->
+        <dependency>
+            <groupId>io.github.ralfbattenfeld</groupId>
+            <artifactId>test-bootable-extension-core</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -79,6 +94,24 @@
                         <phase>package</phase>
                         <goals>
                             <goal>package</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!--
+                The bootable JAR is produced in the package phase, so the tests that start it run as
+                integration tests (integration-test phase), not in the default test phase.
+                Run with: mvn verify
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
                         </goals>
                     </execution>
                 </executions>

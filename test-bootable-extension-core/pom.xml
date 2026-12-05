@@ -25,6 +25,8 @@
         <!-- This version property is also retrieved by plugin at runtime to resolve CLI artifact -->
         <version.org.wildfly.core>34.0.0.Final</version.org.wildfly.core>
         <version.org.wildfly.launcher>1.0.3.Final</version.org.wildfly.launcher>
+        <!-- wildfly-plugin-core is released together with the wildfly-maven-plugin -->
+        <version.wildfly-maven-plugin>6.2.0.Final</version.wildfly-maven-plugin>
         <version.org.wildfly />
         <version.org.wildfly.channel>1.4.0.Final</version.org.wildfly.channel>
         <version.org.wildfly.prospero>1.4.0.Final</version.org.wildfly.prospero>
@@ -204,9 +206,11 @@
             </dependency>
 
             <dependency>
-                <groupId>${project.groupId}</groupId>
+                <!-- org.wildfly.plugins, not ${project.groupId}: this entry managed an artifact that
+                     does not exist and left org.wildfly.plugins:wildfly-plugin-core versionless -->
+                <groupId>org.wildfly.plugins</groupId>
                 <artifactId>wildfly-plugin-core</artifactId>
-                <version>${project.version}</version>
+                <version>${version.wildfly-maven-plugin}</version>
             </dependency>
             <dependency>
                 <groupId>org.wildfly.plugins</groupId>
@@ -222,7 +226,7 @@
             <dependency>
                 <groupId>org.wildfly.plugins</groupId>
                 <artifactId>wildfly-maven-plugin</artifactId>
-                <version>6.2.0.Final</version>
+                <version>${version.wildfly-maven-plugin}</version>
             </dependency>
 
             <dependency>
@@ -369,10 +373,13 @@
             <artifactId>maven-core</artifactId>
             <scope>provided</scope>
         </dependency>
+        <!-- BootableRunner / BootableJunit5Runner throw MojoExecutionException from their method
+             bodies, so the class must be present on the classpath of every consumer that runs them.
+             'provided' is not transitive and made the extension fail with NoClassDefFoundError in
+             consuming modules; keep the default (compile) scope. -->
         <dependency>
             <groupId>org.apache.maven</groupId>
             <artifactId>maven-plugin-api</artifactId>
-            <scope>provided</scope>
         </dependency>
         <!-- dependencies to annotations -->
         <dependency>
@@ -381,17 +388,6 @@
             <!-- Only used at compile-time -->
             <scope>provided</scope>
             <optional>true</optional>
-        </dependency>
-
-        <dependency>
-            <groupId>org.wildfly.plugins</groupId>
-            <artifactId>wildfly-plugin-tools</artifactId>
-            <version>2.1.1.Final</version>
-        </dependency>
-        <dependency>
-            <groupId>org.wildfly.plugins</groupId>
-            <artifactId>wildfly-plugin-core</artifactId>
-            <version>6.2.0.Final</version>
         </dependency>
 
     </dependencies>

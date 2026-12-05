@@ -63,4 +63,50 @@
         </dependencies>
 
     </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <version>3.5.4</version>
+                    <configuration>
+                        <!--
+                            The bootable JAR is launched as a child process whose output is streamed into
+                            the forked test JVM's System.out (StandardOutput CONSOLE + redirectOutput).
+                            Surefire's default "safe" fork node serializes System.out into a channel and
+                            reports "Corrupted channel by directly writing to native stream" for every
+                            server log line. The plain-stream fork node tolerates those direct writes.
+                        -->
+                        <forkNode implementation="org.apache.maven.plugin.surefire.extensions.SurefireForkNodeFactory"/>
+                        <systemPropertyVariables>
+                            <!--
+                                Log each java.util.logging record on ONE line instead of the default
+                                two-line output ("timestamp + source" line, then "LEVEL: message").
+                                Format: <date> <time.millis> <level> <message>[<stacktrace>]
+                                Applies to the anonymous JUL loggers of BootableRunner/BootableJunit5Runner
+                                when tests run in surefire's forked JVM. For plain JVM runs outside Maven,
+                                pass the same property on the command line:
+                                  java -Djava.util.logging.SimpleFormatter.format='%1$tF %1$tT.%1$tL %4$-5s %5$s%6$s%n' -jar ...
+                            -->
+                            <java.util.logging.SimpleFormatter.format>%1$tF %1$tT.%1$tL %4$-5s %5$s%6$s%n</java.util.logging.SimpleFormatter.format>
+                        </systemPropertyVariables>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-failsafe-plugin</artifactId>
+                    <version>3.5.4</version>
+                    <configuration>
+                        <!-- see the maven-surefire-plugin comment: server output must not corrupt the fork channel -->
+                        <forkNode implementation="org.apache.maven.plugin.surefire.extensions.SurefireForkNodeFactory"/>
+                        <systemPropertyVariables>
+                            <java.util.logging.SimpleFormatter.format>%1$tF %1$tT.%1$tL %4$-5s %5$s%6$s%n</java.util.logging.SimpleFormatter.format>
+                        </systemPropertyVariables>
+                    </configuration>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
 </project>

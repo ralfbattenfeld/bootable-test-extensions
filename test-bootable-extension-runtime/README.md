@@ -27,6 +27,28 @@ mvn package
 The `management` layer exposes the HTTP management interface on port 9990, which matches the default
 `managementPort` of `@BootableExtension` in the core module.
 
+## Integration test
+
+`src/test/java/.../BootableJarStartIT` starts the bootable JAR built above through the core module's
+`BootableJunit5Runner` (registered by `@BootableExtensions`) and asserts that
+
+1. the JAR exists,
+2. the management interface reports a running server (`read-attribute server-state` → `running`),
+3. this module's deployment is deployed and enabled,
+4. the deployment started at boot (WFLYSRV0010 marker in `target/bootable-install/standalone/log/server.log`),
+5. a graceful `:shutdown` through `BootableRunner` stops the server.
+
+The test class is named `*IT`, so `maven-failsafe-plugin` runs it in the `integration-test` phase —
+after the `package` phase has produced the JAR:
+
+```bash
+mvn verify
+```
+
+`target/bootable-install` is the server instance the runner installs from the JAR; the server's console
+output is streamed to the Maven console, which is why surefire/failsafe use the plain-stream
+`SurefireForkNodeFactory` configured in the parent POM.
+
 ## Usage
 
 Run the bootable JAR directly:

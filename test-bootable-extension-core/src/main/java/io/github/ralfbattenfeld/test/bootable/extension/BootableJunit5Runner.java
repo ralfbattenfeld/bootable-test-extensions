@@ -35,7 +35,11 @@ public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallba
     private ServerManager serverManager;
 
     static {
-        System.setProperty("java.util.logging.SimpleFormatter.format", "%1$tF %1$tT %4$s %5$s%6$s%n");
+        // One-line records by default, but keep a format the caller already set
+        // (-Djava.util.logging.SimpleFormatter.format=... on the command line / via the surefire and
+        // failsafe systemPropertyVariables of the parent POM); a plain setProperty() used to override it.
+        System.setProperty("java.util.logging.SimpleFormatter.format",
+            System.getProperty("java.util.logging.SimpleFormatter.format", "%1$tF %1$tT.%1$tL %4$-5s %5$s%6$s%n"));
     }
 
     @Override
