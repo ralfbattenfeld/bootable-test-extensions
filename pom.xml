@@ -101,6 +101,13 @@
                     <configuration>
                         <!-- see the maven-surefire-plugin comment: server output must not corrupt the fork channel -->
                         <forkNode implementation="org.apache.maven.plugin.surefire.extensions.SurefireForkNodeFactory"/>
+                        <!--
+                            The ITs share one forked JVM and the server of an annotated class is stopped
+                            in its afterAll, so ServerStoppedAfterClassIT asserts the state the preceding
+                            class left behind. That only works with a deterministic class order; the
+                            default 'filesystem' order is not.
+                        -->
+                        <runOrder>alphabetical</runOrder>
                         <systemPropertyVariables>
                             <java.util.logging.SimpleFormatter.format>%1$tF %1$tT.%1$tL %4$-5s %5$s%6$s%n</java.util.logging.SimpleFormatter.format>
                         </systemPropertyVariables>

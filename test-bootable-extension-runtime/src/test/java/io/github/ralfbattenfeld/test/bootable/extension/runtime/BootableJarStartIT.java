@@ -31,9 +31,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code beforeAll} reads; a bare {@code @BootableExtension} registers the extension but the
  * runner's start-up loop only iterates over {@code @BootableExtensions}).
  *
- * The server is started once for the whole class (boundTo = BeforeAll, guarded by the runner's
- * static AtomicBoolean) on the default management port 9990, and is shut down gracefully by the
- * last test via {@link BootableRunner}, with {@code @AfterAll} as an idempotent safety net.
+ * The server is started once for the whole class (boundTo = BeforeAll) on the default management
+ * port 9990. The last test stops it through {@link BootableRunner} - that shutdown is the behaviour
+ * under test - with {@code @AfterAll} as an idempotent safety net; the extension's {@code afterAll}
+ * would stop it as well, see {@link ExtensionManagedShutdownIT}.
  *
  * Named *IT so failsafe runs it in the integration-test phase, after the wildfly-maven-plugin
  * has produced the bootable JAR in the package phase.
