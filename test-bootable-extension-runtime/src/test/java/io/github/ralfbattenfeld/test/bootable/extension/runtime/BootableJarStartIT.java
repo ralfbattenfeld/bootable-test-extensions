@@ -19,35 +19,27 @@ import java.net.InetAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import static io.github.ralfbattenfeld.test.bootable.extension.runtime.BootableJarStartIT.BOOTABLE_JAR;
+import static io.github.ralfbattenfeld.test.bootable.extension.runtime.BootableJarStartIT.INSTALL_DIR;
+import static io.github.ralfbattenfeld.test.bootable.extension.runtime.BootableJarStartIT.MANAGEMENT_PORT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Starts the bootable JAR produced by this module
- * (target/${bootable.jar.name} = target/test-bootable-extension-runtime-bootable.jar) through the
- * core module's JUnit 5 extension {@code BootableJunit5Runner}, which is registered by
- * {@code @BootableExtensions} (it is the annotation whose {@code @BootableExtension} entries
- * {@code beforeAll} reads; a bare {@code @BootableExtension} registers the extension but the
- * runner's start-up loop only iterates over {@code @BootableExtensions}).
- *
- * The server is started once for the whole class (boundTo = BeforeAll) on the default management
- * port 9990. The last test stops it through {@link BootableRunner} - that shutdown is the behaviour
- * under test - with {@code @AfterAll} as an idempotent safety net; the extension's {@code afterAll}
- * would stop it as well, see {@link ExtensionManagedShutdownIT}.
- *
- * Named *IT so failsafe runs it in the integration-test phase, after the wildfly-maven-plugin
- * has produced the bootable JAR in the package phase.
+ * Starts the bootable JAR produced by this module (target/${bootable.jar.name} =
+ * target/test-bootable-extension-runtime-bootable.jar) through the core module's JUnit 5 extension
+ * {@code BootableJunit5Runner}, which is registered by {@code @BootableExtensions} (it is the annotation whose
+ * {@code @BootableExtension} entries {@code beforeAll} reads; a bare {@code @BootableExtension} registers the extension
+ * but the runner's start-up loop only iterates over {@code @BootableExtensions}). The server is started once for the
+ * whole class (boundTo = BeforeAll) on the default management port 9990. The last test stops it through
+ * {@link BootableRunner} - that shutdown is the behaviour under test - with {@code @AfterAll} as an idempotent safety
+ * net; the extension's {@code afterAll} would stop it as well, see {@link ExtensionManagedShutdownIT}. Named *IT so
+ * failsafe runs it in the integration-test phase, after the wildfly-maven-plugin has produced the bootable JAR in the
+ * package phase.
  */
 @BootableExtensions({
-    @BootableExtension(
-        bootableJar = BootableJarStartIT.BOOTABLE_JAR,
-        installDir = BootableJarStartIT.INSTALL_DIR,
-        managementPort = BootableJarStartIT.MANAGEMENT_PORT,
-        startupTimeout = 90,
-        shutdownTimeout = 5
-    )
-})
+        @BootableExtension(bootableJar = BOOTABLE_JAR, installDir = INSTALL_DIR, managementPort = MANAGEMENT_PORT, startupTimeout = 90, shutdownTimeout = 5) })
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 @DisplayName("Bootable JAR started by BootableJunit5Runner")
 class BootableJarStartIT {
@@ -67,7 +59,7 @@ class BootableJarStartIT {
     @DisplayName("the module built an executable bootable JAR")
     void bootableJarExists() {
         assertTrue(Files.isRegularFile(Path.of(BOOTABLE_JAR)),
-            BOOTABLE_JAR + " is missing; build the module with 'mvn package' (wildfly-maven-plugin)");
+                BOOTABLE_JAR + " is missing; build the module with 'mvn package' (wildfly-maven-plugin)");
     }
 
     @Test
@@ -76,7 +68,7 @@ class BootableJarStartIT {
     void serverIsRunning() throws Exception {
         try (var client = managementClient()) {
             assertTrue(ServerManager.isRunning(client),
-                "management interface on port " + MANAGEMENT_PORT + " does not report a running server");
+                    "management interface on port " + MANAGEMENT_PORT + " does not report a running server");
         }
     }
 
@@ -104,7 +96,7 @@ class BootableJarStartIT {
             op.get("address").add("deployment", DEPLOYMENT_NAME);
             final var result = client.execute(op);
             assertEquals("success", result.get("outcome").asString(),
-                "deployment " + DEPLOYMENT_NAME + " not found in the bootable server: " + result);
+                    "deployment " + DEPLOYMENT_NAME + " not found in the bootable server: " + result);
             final var deployment = result.get("result");
             assertTrue(deployment.isDefined(), "no resource at /deployment=" + DEPLOYMENT_NAME);
             assertTrue(deployment.get("enabled").asBoolean(), "deployment is not enabled");
@@ -120,7 +112,7 @@ class BootableJarStartIT {
         assertTrue(Files.isRegularFile(SERVER_LOG), "server log not found at " + SERVER_LOG);
         final var log = Files.readString(SERVER_LOG);
         assertTrue(log.contains("WFLYSRV0010") && log.contains(DEPLOYMENT_NAME),
-            "no 'Deployed \"" + DEPLOYMENT_NAME + "\"' (WFLYSRV0010) marker in " + SERVER_LOG);
+                "no 'Deployed \"" + DEPLOYMENT_NAME + "\"' (WFLYSRV0010) marker in " + SERVER_LOG);
     }
 
     @Test
@@ -130,7 +122,7 @@ class BootableJarStartIT {
         new BootableRunner().shutdown(shutdownConfig());
         try (var client = managementClient()) {
             assertFalse(ServerManager.isRunning(client),
-                "server is still running on port " + MANAGEMENT_PORT + " after shutdown");
+                    "server is still running on port " + MANAGEMENT_PORT + " after shutdown");
         }
     }
 
@@ -142,13 +134,8 @@ class BootableJarStartIT {
     }
 
     private static BootableJarConfig shutdownConfig() {
-        return BootableJarConfig.builder()
-            .bootableJar(BOOTABLE_JAR)
-            .installDir(INSTALL_DIR)
-            .managementPort(MANAGEMENT_PORT)
-            .startupTimeout(30)
-            .shutdownTimeout(5)
-            .build();
+        return BootableJarConfig.builder().bootableJar(BOOTABLE_JAR).installDir(INSTALL_DIR)
+                .managementPort(MANAGEMENT_PORT).startupTimeout(30).shutdownTimeout(5).build();
     }
 
     private static ModelControllerClient managementClient() throws Exception {

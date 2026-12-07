@@ -6,8 +6,8 @@ import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.extension.TestInstancePostProcessor;
 
 /**
- * A simple JUnit 5 extension that can be used as a runner for bootable extension tests.
- * This extension provides setup and cleanup functionality for test execution.
+ * A simple JUnit 5 extension that can be used as a runner for bootable extension tests. This extension provides setup
+ * and cleanup functionality for test execution.
  */
 public class BootableExtensionJUnitRunner implements TestInstancePostProcessor, BeforeEachCallback, AfterEachCallback {
 

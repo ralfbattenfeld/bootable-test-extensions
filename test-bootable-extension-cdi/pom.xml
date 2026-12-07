@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-extension</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>test-bootable-extension-cdi</artifactId>
+    <packaging>jar</packaging>
+
+    <name>Test Bootable Extension CDI</name>
+    <description>Jakarta EE 11 (CDI 4.1) deployment that starts every ITestBootableExtension bean of the
+        deployment from inside the bootable JAR: TestBootableCdiExtension is a CDI portable extension
+        (registered in META-INF/services/jakarta.enterprise.inject.spi.Extension) that discovers all of
+        them in its AfterDeploymentValidation observer, calls start(Properties) on each of them once the
+        CDI container of the deployment is up and stop() when that container shuts down.</description>
+
+    <properties>
+        <version.wildfly-maven-plugin>6.2.0.Final</version.wildfly-maven-plugin>
+        <version.maven-compiler-plugin>3.13.0</version.maven-compiler-plugin>
+        <version.maven-dependency-plugin>3.7.0</version.maven-dependency-plugin>
+        <bootable.jar.name>${project.artifactId}-bootable.jar</bootable.jar.name>
+    </properties>
+
+    <dependencies>
+        <!-- Jakarta EE 11 platform API (CDI 4.1 supplies the Startup/Shutdown events); provided by the
+             server at runtime, therefore not part of the deployment -->
+        <dependency>
+            <groupId>jakarta.platform</groupId>
+            <artifactId>jakarta.jakartaee-api</artifactId>
+            <version>${jakartaee.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- ITestBootableExtension, the interface the discovered beans implement, plus the core module's
+             JUnit 5 extension (BootableJunit5Runner / BootableRunner) the ITs use to start the bootable
+             JAR. 'provided' keeps the core module's WildFly/Maven stack out of the deployment; the API
+             classes themselves are copied into it by the maven-dependency-plugin execution below. -->
+        <dependency>
+            <groupId>io.github.ralfbattenfeld</groupId>
+            <artifactId>test-bootable-extension-core</artifactId>
+            <version>${project.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>${version.maven-compiler-plugin}</version>
+            </plugin>
+
+            <!--
+                The deployment must be self-contained: the bean that implements
+                io.github.ralfbattenfeld.test.bootable.extension.api.ITestBootableExtension is loaded by
+                the deployment's class loader, which cannot see the 'provided' core artifact. Copy only
+                the api package of the core module (the interface, none of its WildFly/Maven dependencies)
+                into target/classes so that it lands in the module JAR, i.e. in the deployment.
+                Runs in prepare-package, right before maven-jar-plugin packages the JAR.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>${version.maven-dependency-plugin}</version>
+                <executions>
+                    <execution>
+                        <id>unpack-extension-api</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>unpack-dependencies</goal>
+                        </goals>
+                        <configuration>
+                            <includeGroupIds>io.github.ralfbattenfeld</includeGroupIds>
+                            <includeArtifactIds>test-bootable-extension-core</includeArtifactIds>
+                            <excludeTransitiveDependencies>true</excludeTransitiveDependencies>
+                            <includes>io/github/ralfbattenfeld/test/bootable/extension/api/**</includes>
+                            <outputDirectory>${project.build.outputDirectory}</outputDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!--
+                Packages this module's CDI deployment together with a provisioned WildFly server (cdi +
+                web-server + deployment-scanner + management layers) into an executable bootable JAR:
+                target/test-bootable-extension-cdi-bootable.jar
+                The management layer exposes the HTTP management interface on 9990, which matches the
+                managementPort default of @BootableExtension in the core module. Run with: mvn package
+            -->
+            <plugin>
+                <groupId>org.wildfly.plugins</groupId>
+                <artifactId>wildfly-maven-plugin</artifactId>
+                <version>${version.wildfly-maven-plugin}</version>
+                <configuration>
+                    <feature-packs>
+                        <feature-pack>
+                            <location>org.wildfly:wildfly-galleon-pack:${version.wildfly}</location>
+                        </feature-pack>
+                    </feature-packs>
+                    <layers>
+                        <enabled>cdi</enabled>
+                        <!-- EE core + web stack (ee subsystem, naming, undertow/servlet); also satisfies the
+                             http-upgrade-registry dependency of the provisioned remoting connector -->
+                        <enabled>web-server</enabled>
+                        <enabled>deployment-scanner</enabled>
+                        <!-- provides the HTTP management interface; without it the server has no management
+                             endpoint and the extension cannot do its graceful :shutdown -->
+                        <enabled>management</enabled>
+                    </layers>
+                    <!-- re-provision on every run; otherwise a stale target/server is reused -->
+                    <overwrite-provisioned-server>true</overwrite-provisioned-server>
+                    <bootable-jar>true</bootable-jar>
+                    <bootable-jar-name>${bootable.jar.name}</bootable-jar-name>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>build-bootable-jar</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>package</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!--
+                The bootable JAR is produced in the package phase, so the tests that start it run as
+                integration tests (integration-test phase), not in the default test phase.
+                Run with: mvn verify
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -69,7 +69,8 @@ public class BootableRunner {
             try (var client = createClient(config.getManagementPort())) {
                 if (ServerManager.isRunning(client)) {
                     if (config.isContinueIfStarted()) {
-                        final var serverManager = ServerManager.builder().client(client).build().get(config.getStartupTimeout(), TimeUnit.SECONDS);
+                        final var serverManager = ServerManager.builder().client(client).build()
+                                .get(config.getStartupTimeout(), TimeUnit.SECONDS);
                         serverManager.waitFor(config.getStartupTimeout(), TimeUnit.SECONDS);
                     } else {
                         throw new MojoExecutionException(String.format("%s server is already running?", serverType));
@@ -98,10 +99,12 @@ public class BootableRunner {
                 out.startConsumer(process);
                 var startTime = System.currentTimeMillis();
                 if (!serverManager.waitFor(config.getStartupTimeout(), TimeUnit.SECONDS)) {
-                    throw new MojoExecutionException(String.format("Server failed to start in %s seconds.", config.getStartupTimeout()));
+                    throw new MojoExecutionException(
+                            String.format("Server failed to start in %s seconds.", config.getStartupTimeout()));
                 }
                 if (!process.isAlive()) {
-                    throw new MojoExecutionException("The process has been terminated before the start goal has completed.");
+                    throw new MojoExecutionException(
+                            "The process has been terminated before the start goal has completed.");
                 }
 
                 if (config.isWaitRemainingStartupTime()) {
@@ -141,7 +144,8 @@ public class BootableRunner {
         _LOGGER.info("Server shutdown: " + config.getBootableJar());
         try (var client = createClient(config.getManagementPort())) {
             if (ServerManager.isRunning(client)) {
-                final var serverManager = ServerManager.builder().client(client).build().get(config.getStartupTimeout(), TimeUnit.SECONDS);
+                final var serverManager = ServerManager.builder().client(client).build().get(config.getStartupTimeout(),
+                        TimeUnit.SECONDS);
                 serverManager.shutdown();
                 try {
                     TimeUnit.SECONDS.sleep(config.getShutdownTimeout());
@@ -150,7 +154,10 @@ public class BootableRunner {
                 }
             }
         } catch (IOException e) {
-            throw new Exception(String.format("Please make sure a server is running before executing goal " + "%s. Reason: %s", goal(), e.getMessage()), e);
+            throw new Exception(
+                    String.format("Please make sure a server is running before executing goal " + "%s. Reason: %s",
+                            goal(), e.getMessage()),
+                    e);
         } catch (Exception e) {
             throw new Exception(String.format("Could not execute goal %s. Reason: %s", goal(), e.getMessage()), e);
         }
@@ -185,8 +192,11 @@ public class BootableRunner {
         if (config.getDebugPort() != 0) {
             builder.setDebug(false, config.getDebugPort());
         }
-        if (!config.getJvmArgs().isEmpty()) {
-            builder.setJavaOptions(config.getJvmArgs());
+        // one JVM argument per token: setJavaOptions(String) binds to the varargs overload and passes the whole
+        // string as a single argument, swallowing every -D after the first into the value of the first one
+        final var javaOptions = JavaOptions.split(config.getJvmArgs());
+        if (!javaOptions.isEmpty()) {
+            builder.setJavaOptions(javaOptions);
         }
         if (!config.getServerArgs().isEmpty()) {
             builder.addServerArgument(config.getServerArgs());

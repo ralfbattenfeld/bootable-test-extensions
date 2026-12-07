@@ -9,6 +9,7 @@
     <packaging>pom</packaging>
 
     <modules>
+        <module>test-bootable-extension-cdi</module>
         <module>test-bootable-extension-core</module>
         <module>test-bootable-extension-runtime</module>
         <module>test-bootable-extension-bom</module>
@@ -16,11 +17,16 @@
 
     <properties>
         <version.wildfly>42.0.0.Final</version.wildfly>
-        <version.lombok>1.18.30</version.lombok>
+        <version.lombok>1.18.38</version.lombok>
         <jakartaee.version>11.0.0</jakartaee.version>
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- Java sources are formatted to 160 columns, see config/eclipse-java-formatter.xml -->
+        <version.formatter-maven-plugin>2.29.0</version.formatter-maven-plugin>
+        <formatter.configFile>${maven.multiModuleProjectDirectory}/config/eclipse-java-formatter.xml</formatter.configFile>
+        <!-- Set to true to leave the sources untouched, e.g. -Dformatter.skip=true -->
+        <formatter.skip>false</formatter.skip>
     </properties>
 
     <dependencyManagement>
@@ -113,7 +119,34 @@
                         </systemPropertyVariables>
                     </configuration>
                 </plugin>
+                <plugin>
+                    <groupId>net.revelc.code.formatter</groupId>
+                    <artifactId>formatter-maven-plugin</artifactId>
+                    <version>${version.formatter-maven-plugin}</version>
+                    <!--
+                        configFile / skip are picked up from the formatter.configFile / formatter.skip
+                        properties below: the plugin only honours its Eclipse profile when the profile is
+                        given as the formatter.configFile property, not as a <configFile> parameter.
+                        encoding defaults to project.build.sourceEncoding.
+                    -->
+                    <executions>
+                        <execution>
+                            <id>format-java-sources</id>
+                            <phase>process-sources</phase>
+                            <goals>
+                                <goal>format</goal>
+                            </goals>
+                        </execution>
+                    </executions>
+                </plugin>
             </plugins>
         </pluginManagement>
+
+        <plugins>
+            <plugin>
+                <groupId>net.revelc.code.formatter</groupId>
+                <artifactId>formatter-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
     </build>
 </project>

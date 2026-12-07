@@ -23,18 +23,19 @@ import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallback, AfterAllCallback, AfterEachCallback, TestInstancePreConstructCallback, TestInstancePreDestroyCallback {
+public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallback, AfterAllCallback, AfterEachCallback,
+        TestInstancePreConstructCallback, TestInstancePreDestroyCallback {
 
     private static final Logger _LOGGER = Logger.getAnonymousLogger();
 
     /**
      * The servers this JVM has started, keyed by {@link #serverKey(BootableExtension)}.
      * <p>
-     * It replaces the former single AtomicBoolean, which was set once per JVM (per forked test JVM):
-     * the first test class started the server and every following class silently skipped its
-     * {@code beforeAll} - and after a per-class shutdown that left the later classes without any
-     * server at all. A running server is claimed by its key and released by {@code shutdown()}, so
-     * each test class gets the server it asked for and shares one that is already running.
+     * It replaces the former single AtomicBoolean, which was set once per JVM (per forked test JVM): the first test
+     * class started the server and every following class silently skipped its {@code beforeAll} - and after a per-class
+     * shutdown that left the later classes without any server at all. A running server is claimed by its key and
+     * released by {@code shutdown()}, so each test class gets the server it asked for and shares one that is already
+     * running.
      */
     private static final Set<String> _Started = ConcurrentHashMap.newKeySet();
 
@@ -47,7 +48,7 @@ public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallba
         // (-Djava.util.logging.SimpleFormatter.format=... on the command line / via the surefire and
         // failsafe systemPropertyVariables of the parent POM); a plain setProperty() used to override it.
         System.setProperty("java.util.logging.SimpleFormatter.format",
-            System.getProperty("java.util.logging.SimpleFormatter.format", "%1$tF %1$tT.%1$tL %4$-5s %5$s%6$s%n"));
+                System.getProperty("java.util.logging.SimpleFormatter.format", "%1$tF %1$tT.%1$tL %4$-5s %5$s%6$s%n"));
     }
 
     @Override
@@ -118,9 +119,9 @@ public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallba
      * Stops the servers that {@link #beforeAll(ExtensionContext)} started for this test class
      * ({@code boundTo = BeforeAll}), in the reverse of the start order.
      * <p>
-     * This is the counterpart of the per-class start; {@code TestInstancePreDestroyCallback} cannot be
-     * that counterpart because with the default PER_METHOD test lifecycle it fires after <em>every</em>
-     * test method, which would stop a per-class server after the first test.
+     * This is the counterpart of the per-class start; {@code TestInstancePreDestroyCallback} cannot be that counterpart
+     * because with the default PER_METHOD test lifecycle it fires after <em>every</em> test method, which would stop a
+     * per-class server after the first test.
      */
     @Override
     public void afterAll(ExtensionContext context) throws Exception {
@@ -129,15 +130,15 @@ public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallba
     }
 
     @Override
-    public void preConstructTestInstance(TestInstanceFactoryContext factoryContext, ExtensionContext context) throws Exception {
+    public void preConstructTestInstance(TestInstanceFactoryContext factoryContext, ExtensionContext context)
+            throws Exception {
         _LOGGER.info("preConstructTestInstance");
     }
 
     /**
-     * Stops the servers bound to {@code boundTo = AfterAll} on the teardown of the test instance, in
-     * the reverse of the declaration order. Such servers are not started by
-     * {@link #beforeAll(ExtensionContext)}; they are started by the test itself. The shutdown is
-     * idempotent, so {@code afterAll} stops what is left of them.
+     * Stops the servers bound to {@code boundTo = AfterAll} on the teardown of the test instance, in the reverse of the
+     * declaration order. Such servers are not started by {@link #beforeAll(ExtensionContext)}; they are started by the
+     * test itself. The shutdown is idempotent, so {@code afterAll} stops what is left of them.
      */
     @Override
     public void preDestroyTestInstance(ExtensionContext context) throws Exception {
@@ -146,9 +147,8 @@ public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallba
     }
 
     /**
-     * Shuts down the servers of the test class that are bound to the given life cycle, in the reverse
-     * declaration order, and releases them in {@code _Started} so a following test class can start its
-     * own server.
+     * Shuts down the servers of the test class that are bound to the given life cycle, in the reverse declaration
+     * order, and releases them in {@code _Started} so a following test class can start its own server.
      */
     private void shutdownServers(ExtensionContext context, BootableExtension.TestLifeCycle boundTo) throws Exception {
         final var testClassOptional = context.getTestClass();
@@ -175,7 +175,7 @@ public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallba
     /** Identifies the server an annotation describes: the same JAR, install dir and management port. */
     private static String serverKey(BootableExtension bootableExtension) {
         return bootableExtension.bootableJar() + '|' + bootableExtension.installDir() + '|'
-            + bootableExtension.managementPort();
+                + bootableExtension.managementPort();
     }
 
     protected StandardOutput standardOutput() throws IOException {
@@ -209,7 +209,8 @@ public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallba
             try (var client = createClient(extension.managementPort())) {
                 if (ServerManager.isRunning(client)) {
                     if (extension.continueIfStarted()) {
-                        final var serverManager = ServerManager.builder().client(client).build().get(extension.startupTimeout(), TimeUnit.SECONDS);
+                        final var serverManager = ServerManager.builder().client(client).build()
+                                .get(extension.startupTimeout(), TimeUnit.SECONDS);
                         serverManager.waitFor(extension.startupTimeout(), TimeUnit.SECONDS);
                     } else {
                         throw new MojoExecutionException(String.format("%s server is already running?", serverType));
@@ -237,10 +238,12 @@ public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallba
                 // from being logged any longer. The user was warned in the documentation.
                 out.startConsumer(process);
                 if (!serverManager.waitFor(extension.startupTimeout(), TimeUnit.SECONDS)) {
-                    throw new MojoExecutionException(String.format("Server failed to start in %s seconds.", extension.startupTimeout()));
+                    throw new MojoExecutionException(
+                            String.format("Server failed to start in %s seconds.", extension.startupTimeout()));
                 }
                 if (!process.isAlive()) {
-                    throw new MojoExecutionException("The process has been terminated before the start goal has completed.");
+                    throw new MojoExecutionException(
+                            "The process has been terminated before the start goal has completed.");
                 }
                 return new ServerContext() {
 
@@ -270,13 +273,13 @@ public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallba
     }
 
     /**
-     * Stops the server the annotation describes, if it is running; stopping an already stopped server
-     * is a no-op, so calling this repeatedly is safe.
+     * Stops the server the annotation describes, if it is running; stopping an already stopped server is a no-op, so
+     * calling this repeatedly is safe.
      * <p>
-     * <em>When</em> a server is stopped is decided by the caller: the runner stops
-     * {@code boundTo = BeforeAll} servers in {@code afterAll} and {@code boundTo = AfterAll} ones on
-     * the teardown of the test instance. The {@code boundTo} filter used to live in this method, which
-     * is why the servers started in {@code beforeAll} were never stopped at all.
+     * <em>When</em> a server is stopped is decided by the caller: the runner stops {@code boundTo = BeforeAll} servers
+     * in {@code afterAll} and {@code boundTo = AfterAll} ones on the teardown of the test instance. The {@code boundTo}
+     * filter used to live in this method, which is why the servers started in {@code beforeAll} were never stopped at
+     * all.
      * <p>
      * {@code skipShutdown} leaves the server running, for the next test class to reuse.
      */
@@ -288,7 +291,8 @@ public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallba
         _LOGGER.info("Server shutdown: " + bootableExtension.bootableJar());
         try (var client = createClient(bootableExtension.managementPort())) {
             if (ServerManager.isRunning(client)) {
-                final var serverManager = ServerManager.builder().client(client).build().get(bootableExtension.startupTimeout(), TimeUnit.SECONDS);
+                final var serverManager = ServerManager.builder().client(client).build()
+                        .get(bootableExtension.startupTimeout(), TimeUnit.SECONDS);
                 serverManager.shutdown();
                 try {
                     TimeUnit.SECONDS.sleep(bootableExtension.shutdownTimeout());
@@ -297,7 +301,10 @@ public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallba
                 }
             }
         } catch (IOException e) {
-            throw new Exception(String.format("Please make sure a server is running before executing goal " + "%s. Reason: %s", goal(), e.getMessage()), e);
+            throw new Exception(
+                    String.format("Please make sure a server is running before executing goal " + "%s. Reason: %s",
+                            goal(), e.getMessage()),
+                    e);
         } catch (Exception e) {
             throw new Exception(String.format("Could not execute goal %s. Reason: %s", goal(), e.getMessage()), e);
         }
@@ -334,8 +341,11 @@ public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallba
         if (extension.debugPort() != 0) {
             builder.setDebug(false, extension.debugPort());
         }
-        if (!extension.jvmArgs().isEmpty()) {
-            builder.addJavaOption(extension.jvmArgs());
+        // one JVM argument per token: addJavaOption(String) passes its argument through as a single argument,
+        // which would swallow every -D after the first into the value of the first one
+        final var javaOptions = JavaOptions.split(extension.jvmArgs());
+        if (!javaOptions.isEmpty()) {
+            builder.setJavaOptions(javaOptions);
         }
         return builder;
     }
