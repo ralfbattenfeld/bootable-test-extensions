@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-extension-libraries</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>test-bootable-library-ldap</artifactId>
+    <packaging>jar</packaging>
+
+    <name>Test Bootable Library LDAP</name>
+    <description>LDAP library of the bootable test extension tests.</description>
+
+    <dependencies>
+        <!-- Jakarta EE 11 platform API: @ApplicationScoped, the bean-defining annotation that makes this module's
+             extension a bean of a deployment, so that TestBootableCdiExtension discovers and starts it. Provided by
+             the server, therefore not part of the deployment. -->
+        <dependency>
+            <groupId>jakarta.platform</groupId>
+            <artifactId>jakarta.jakartaee-api</artifactId>
+            <version>${jakartaee.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- ITestBootableExtension, the interface this module's extension implements. 'provided': a deployment that
+             carries this library JAR also carries the API classes (the CDI module copies them into its own JAR), so
+             this module must not add a second copy of them to the deployment. -->
+        <dependency>
+            <groupId>io.github.ralfbattenfeld</groupId>
+            <artifactId>test-bootable-extension-core</artifactId>
+            <version>${project.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- UnboundID LDAP SDK, version managed in the root POM (LDAP client + in-memory directory server) -->
+        <dependency>
+            <groupId>com.unboundid</groupId>
+            <artifactId>unboundid-ldapsdk</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!--
+            The CDI side of the project, as a test dependency only: the IT boots a Jakarta EE container with the TomEE
+            ApplicationComposer, registers TestBootableCdiExtension of this project as a portable CDI extension of the
+            composed application, and lets it discover + start the extension beans of the application - this module's
+            LdapTestBootableExtension included. Nothing of the module's deployment (its CDI extension is compile scope,
+            its API copy is unpacked into its JAR) is used by main code here.
+        -->
+        <dependency>
+            <groupId>io.github.ralfbattenfeld</groupId>
+            <artifactId>test-bootable-extension-cdi</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- TomEE OpenEJB JUnit 5 ApplicationComposer: the Jakarta EE container of the IT, version managed in the root POM -->
+        <dependency>
+            <groupId>org.apache.tomee</groupId>
+            <artifactId>openejb-junit5</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!--
+                The IT boots a container and starts the LDAP server of the extension, so it runs as an integration test
+                (integration-test phase), like the ITs of the CDI and runtime modules:
+                    mvn verify
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

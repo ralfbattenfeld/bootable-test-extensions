@@ -12,12 +12,20 @@
         <module>test-bootable-extension-cdi</module>
         <module>test-bootable-extension-core</module>
         <module>test-bootable-extension-runtime</module>
+        <module>test-bootable-extension-libraries</module>
         <module>test-bootable-extension-bom</module>
     </modules>
 
     <properties>
         <version.wildfly>42.0.0.Final</version.wildfly>
         <version.lombok>1.18.38</version.lombok>
+        <version.unboundid-ldapsdk>7.0.6</version.unboundid-ldapsdk>
+        <version.h2>2.5.252</version.h2>
+        <version.kafka>4.4.0</version.kafka>
+        <version.mock-oauth2-server>7.0.2</version.mock-oauth2-server>
+        <!-- SLF4J: the API the Kafka broker logs through, and the jdk14 binding that routes those lines into JUL -->
+        <version.slf4j>2.0.20</version.slf4j>
+        <version.openejb-junit5>11.0.0-M2</version.openejb-junit5>
         <jakartaee.version>11.0.0</jakartaee.version>
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
@@ -65,6 +73,124 @@
                 <groupId>org.projectlombok</groupId>
                 <artifactId>lombok</artifactId>
                 <version>${version.lombok}</version>
+            </dependency>
+
+            <!-- UnboundID LDAP SDK: LDAP client + in-memory directory server, used by the LDAP library module -->
+            <dependency>
+                <groupId>com.unboundid</groupId>
+                <artifactId>unboundid-ldapsdk</artifactId>
+                <version>${version.unboundid-ldapsdk}</version>
+            </dependency>
+
+            <!-- H2 database engine + TCP server, used by the H2 library module to start and stop a real database -->
+            <dependency>
+                <groupId>com.h2database</groupId>
+                <artifactId>h2</artifactId>
+                <version>${version.h2}</version>
+            </dependency>
+
+            <!--
+                nav mock-oauth2-server: an OpenID Connect provider in the JVM. MockOAuth2Server starts a Jetty HTTP
+                server that serves /.well-known/openid-configuration, /token, /authorize, /jwks and /introspect below
+                its issuer path, signs the tokens it issues with its own generated RSA key, and records the requests it
+                answered - so the OAuth2 library module gives a test deployment a real issuer on a real port, with no
+                external process. Its transitive dependencies are the Jetty server (org.eclipse.jetty), Nimbus JOSE +
+                JWT (com.nimbusds) for the signing, Jackson for the JSON and the Kotlin standard library, since the
+                library is written in Kotlin: the Java code of this project calls it through the members Kotlin exposes
+                to Java, and the constructor of MockOAuth2Server with its default Config is one of them.
+            -->
+            <dependency>
+                <groupId>no.nav.security</groupId>
+                <artifactId>mock-oauth2-server</artifactId>
+                <version>${version.mock-oauth2-server}</version>
+            </dependency>
+
+            <!--
+                Apache Kafka, the broker side: kafka_2.13 is the broker itself (the Scala suffix of the artifact names
+                the Scala version it is built with; Kafka 4.x also publishes kafka_3) - it carries kafka.server.KafkaConfig,
+                SharedServer, ControllerServer and BrokerServer, the classes the Kafka library module starts in its own
+                JVM. Those classes are typed with classes of the Java modules below: KafkaConfig extends
+                org.apache.kafka.server.config.AbstractKafkaConfig and takes an org.apache.kafka.server.ServerSocketFactory,
+                both from kafka-server; the controller needs kafka-raft and kafka-metadata; the storage formatter comes
+                from kafka-metadata. The Kafka POMs declare those modules as runtime dependencies, and a module that
+                compiles against their types declares them itself, at compile scope. Kafka 4.x is KRaft only, so a broker
+                started from these JARs needs no ZooKeeper and no external process. The client classes (KafkaProducer,
+                KafkaConsumer, Admin) come from kafka-clients.
+            -->
+            <dependency>
+                <groupId>org.apache.kafka</groupId>
+                <artifactId>kafka_2.13</artifactId>
+                <version>${version.kafka}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.kafka</groupId>
+                <artifactId>kafka-clients</artifactId>
+                <version>${version.kafka}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.kafka</groupId>
+                <artifactId>kafka-server</artifactId>
+                <version>${version.kafka}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.kafka</groupId>
+                <artifactId>kafka-server-common</artifactId>
+                <version>${version.kafka}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.kafka</groupId>
+                <artifactId>kafka-metadata</artifactId>
+                <version>${version.kafka}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.kafka</groupId>
+                <artifactId>kafka-raft</artifactId>
+                <version>${version.kafka}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.kafka</groupId>
+                <artifactId>kafka-storage</artifactId>
+                <version>${version.kafka}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.kafka</groupId>
+                <artifactId>kafka-storage-api</artifactId>
+                <version>${version.kafka}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.kafka</groupId>
+                <artifactId>kafka-group-coordinator</artifactId>
+                <version>${version.kafka}</version>
+            </dependency>
+
+            <!--
+                SLF4J, the logging API of the Kafka broker. The Kafka JARs declare slf4j-api at runtime scope (1.7.36),
+                so a module that names org.slf4j.LoggerFactory in its own code - the Kafka library module hands a logger
+                to the start-up of the broker - declares the API itself. The 2.x API is source and binary compatible
+                with code compiled against 1.7. slf4j-jdk14 is the binding that publishes the broker's log lines into
+                java.util.logging, the logging of this project, whose one-line SimpleFormatter the surefire and failsafe
+                configuration of the modules sets.
+            -->
+            <dependency>
+                <groupId>org.slf4j</groupId>
+                <artifactId>slf4j-api</artifactId>
+                <version>${version.slf4j}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.slf4j</groupId>
+                <artifactId>slf4j-jdk14</artifactId>
+                <version>${version.slf4j}</version>
+            </dependency>
+
+            <!--
+                TomEE OpenEJB JUnit 5 ApplicationComposer: boots a Jakarta EE container (OpenWebBeans CDI included)
+                in the test JVM, from a synthetic application the test composes. Used to run the CDI extension of this
+                project, and the extension beans it starts, without a WildFly bootable JAR.
+            -->
+            <dependency>
+                <groupId>org.apache.tomee</groupId>
+                <artifactId>openejb-junit5</artifactId>
+                <version>${version.openejb-junit5}</version>
             </dependency>
         </dependencies>
 

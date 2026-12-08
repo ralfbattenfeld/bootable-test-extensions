@@ -31,6 +31,129 @@
                 <artifactId>test-bootable-extension-runtime</artifactId>
                 <version>${project.version}</version>
             </dependency>
+            <!-- The CDI side: the portable extension that starts the ITestBootableExtension beans of a deployment -->
+            <dependency>
+                <groupId>${project.groupId}</groupId>
+                <artifactId>test-bootable-extension-cdi</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <!-- The library modules under test-bootable-extension-libraries; the aggregator itself is a build
+                 aggregator (packaging pom), so it is not an artifact to depend on and is not managed here -->
+            <dependency>
+                <groupId>${project.groupId}</groupId>
+                <artifactId>test-bootable-library-ldap</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>${project.groupId}</groupId>
+                <artifactId>test-bootable-library-h2</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>${project.groupId}</groupId>
+                <artifactId>test-bootable-library-kafka</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>${project.groupId}</groupId>
+                <artifactId>test-bootable-library-oauth2</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <!-- The LDAP client + in-memory directory server the LDAP library builds on: a deployment that carries the
+                 library needs the SDK, at the version the library was written against -->
+            <dependency>
+                <groupId>com.unboundid</groupId>
+                <artifactId>unboundid-ldapsdk</artifactId>
+                <version>${version.unboundid-ldapsdk}</version>
+            </dependency>
+
+            <!-- The database engine the H2 library builds on: a deployment that carries the library runs the database
+                 in its own JVM, at the version the library was written against -->
+            <dependency>
+                <groupId>com.h2database</groupId>
+                <artifactId>h2</artifactId>
+                <version>${version.h2}</version>
+            </dependency>
+
+            <!--
+                The OAuth2 provider the OAuth2 library builds on, at the version the library was written against. A
+                deployment that carries the library runs the provider in its own JVM, so the provider JARs - and the
+                Jetty server, Nimbus JOSE + JWT, Jackson and the Kotlin standard library they carry - belong to the
+                deployment. Nothing of that is provided by the Jakarta EE server, so no wildcard exclusions apply here:
+                the tokens are signed and served by these JARs, in the JVM of the deployment.
+            -->
+            <dependency>
+                <groupId>no.nav.security</groupId>
+                <artifactId>mock-oauth2-server</artifactId>
+                <version>${version.mock-oauth2-server}</version>
+            </dependency>
+
+            <!--
+                The Kafka broker the Kafka library builds on, at the version the library was written against. A
+                deployment that carries the library runs the broker in its own JVM, so these JARs belong to the
+                deployment. kafka_2.13 is the broker itself (kafka.server.KafkaConfig, SharedServer, ControllerServer,
+                BrokerServer); the artifacts after it are the modules whose types the broker classes are typed with,
+                which the Kafka POMs only declares at runtime scope, plus the client classes the library hands to a test
+                (producer, consumer, Admin). Kafka 4.x is KRaft only: no ZooKeeper, no external process.
+            -->
+            <dependency>
+                <groupId>org.apache.kafka</groupId>
+                <artifactId>kafka_2.13</artifactId>
+                <version>${version.kafka}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.kafka</groupId>
+                <artifactId>kafka-server</artifactId>
+                <version>${version.kafka}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.kafka</groupId>
+                <artifactId>kafka-server-common</artifactId>
+                <version>${version.kafka}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.kafka</groupId>
+                <artifactId>kafka-metadata</artifactId>
+                <version>${version.kafka}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.kafka</groupId>
+                <artifactId>kafka-raft</artifactId>
+                <version>${version.kafka}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.kafka</groupId>
+                <artifactId>kafka-storage-api</artifactId>
+                <version>${version.kafka}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.kafka</groupId>
+                <artifactId>kafka-clients</artifactId>
+                <version>${version.kafka}</version>
+            </dependency>
+
+            <!-- SLF4J: the API the broker of the Kafka library logs through (the Kafka JARs declare the 1.7 API at
+                 runtime scope; the 2.x API is compatible with it). The jdk14 binding is what a test module adds to get
+                 the broker's own lines into java.util.logging -->
+            <dependency>
+                <groupId>org.slf4j</groupId>
+                <artifactId>slf4j-api</artifactId>
+                <version>${version.slf4j}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.slf4j</groupId>
+                <artifactId>slf4j-jdk14</artifactId>
+                <version>${version.slf4j}</version>
+            </dependency>
+
+            <!-- TomEE ApplicationComposer for JUnit 5: the in-process Jakarta EE container of the composer ITs of the
+                 libraries, which is how a CDI extension and its extension beans are tested without a bootable JAR -->
+            <dependency>
+                <groupId>org.apache.tomee</groupId>
+                <artifactId>openejb-junit5</artifactId>
+                <version>${version.openejb-junit5}</version>
+            </dependency>
 
             <!-- Jakarta EE 11 platform (CDI 4.1, servlet, etc.) -->
             <dependency>

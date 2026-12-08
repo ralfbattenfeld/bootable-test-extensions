@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-extension-libraries</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>test-bootable-library-kafka</artifactId>
+    <packaging>jar</packaging>
+
+    <name>Test Bootable Library Kafka</name>
+    <description>Kafka library of the bootable test extension tests: starts and stops a local Kafka broker (KRaft,
+        single node, in the JVM that carries this library) for the life time of a test deployment.</description>
+
+    <dependencies>
+        <!-- Jakarta EE 11 platform API: @ApplicationScoped, the bean-defining annotation that makes this module's
+             extension a bean of a deployment, so that TestBootableCdiExtension discovers and starts it. Provided by
+             the server, therefore not part of the deployment. -->
+        <dependency>
+            <groupId>jakarta.platform</groupId>
+            <artifactId>jakarta.jakartaee-api</artifactId>
+            <version>${jakartaee.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- ITestBootableExtension, the interface this module's extension implements. 'provided': a deployment that
+             carries this library JAR also carries the API classes (the CDI module copies them into its own JAR), so
+             this module must not add a second copy of them to the deployment. -->
+        <dependency>
+            <groupId>io.github.ralfbattenfeld</groupId>
+            <artifactId>test-bootable-extension-core</artifactId>
+            <version>${project.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!--
+            Apache Kafka, versions managed in the root POM. Compile scope, not test scope: the broker is the main code of
+            this module, so the deployment that carries this library runs the broker on its own classpath. Kafka 4.x is
+            KRaft only: no ZooKeeper, no external process. kafka_2.13 carries the broker itself (kafka.server.KafkaConfig,
+            SharedServer, ControllerServer, BrokerServer); the artifacts after it are the modules that type the arguments
+            of those classes, plus the client classes this module uses - kafka-server for the Java config layer KafkaConfig
+            extends (org.apache.kafka.server.config.AbstractKafkaConfig, org.apache.kafka.server.ServerSocketFactory),
+            kafka-server-common for the fault handler and the metrics of the shared server, kafka-metadata for the storage
+            Formatter and the cluster metadata of the controller, kafka-raft for QuorumConfig, kafka-storage-api for the
+            storage interfaces, kafka-clients for producer, consumer and Admin. The Kafka POMs declare these modules as
+            runtime dependencies, and a module that compiles against their types has to name them itself. Their
+            transitives (coordinators, quorum, transaction and share coordinators, scala-library, jackson, ...) arrive on
+            their own.
+        -->
+        <dependency>
+            <groupId>org.apache.kafka</groupId>
+            <artifactId>kafka_2.13</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.kafka</groupId>
+            <artifactId>kafka-server</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.kafka</groupId>
+            <artifactId>kafka-server-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.kafka</groupId>
+            <artifactId>kafka-metadata</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.kafka</groupId>
+            <artifactId>kafka-raft</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.kafka</groupId>
+            <artifactId>kafka-storage-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.kafka</groupId>
+            <artifactId>kafka-clients</artifactId>
+        </dependency>
+
+        <!--
+            SLF4J: the start-up of the broker is handed an org.slf4j.Logger, and the Kafka JARs declare the API at runtime
+            scope only, so this module names it itself. The binding is a test dependency: the markers of the extension are
+            what a test asserts on, and slf4j-jdk14 is what makes the broker's own log lines - the reason it refused to
+            bind a port, the reason a topic has no leader - appear in java.util.logging of the test JVM, in the one-line
+            format the failsafe configuration of the module sets.
+        -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-jdk14</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!--
+            The CDI side of the project, as a test dependency only: the IT boots a Jakarta EE container with the TomEE
+            ApplicationComposer, registers TestBootableCdiExtension of this project as a portable CDI extension of the
+            composed application, and lets it discover + start the extension beans of the application - this module's
+            KafkaTestBootableExtension included. Nothing of the module's deployment (its CDI extension is compile scope,
+            its API copy is unpacked into its JAR) is used by main code here.
+        -->
+        <dependency>
+            <groupId>io.github.ralfbattenfeld</groupId>
+            <artifactId>test-bootable-extension-cdi</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- TomEE OpenEJB JUnit 5 ApplicationComposer: the Jakarta EE container of the IT, version managed in the root POM -->
+        <dependency>
+            <groupId>org.apache.tomee</groupId>
+            <artifactId>openejb-junit5</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!--
+                The IT boots a container and starts the Kafka broker of the extension, so it runs as an integration test
+                (integration-test phase), like the ITs of the CDI and runtime modules:
+                    mvn verify
+                The unit test of the module starts a broker as well (about a second), so `mvn test` on this module is not
+                the cheap command it is in the other library modules.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

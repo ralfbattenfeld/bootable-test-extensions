@@ -1,0 +1,49 @@
+#
+# Directory content the ApplicationComposer IT loads into the LDAP server that TestBootableCdiExtension starts:
+# the value of the system property test.bootable.ldap.ldif (property "ldap.ldif" of the extension).
+#
+# The entries are below the base DN of the extension, dc=bootable,dc=ldap,dc=test, and do not include the base entry
+# itself: LdapTestBootableExtension creates that entry first, because the in-memory server registers the base DN as a
+# suffix without creating an entry of it, and the entries below it are added with add operations, which need their
+# parent entry to exist.
+#
+dn: ou=people,dc=bootable,dc=ldap,dc=test
+objectClass: top
+objectClass: organizationalUnit
+ou: people
+
+dn: uid=alice,ou=people,dc=bootable,dc=ldap,dc=test
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: inetOrgPerson
+uid: alice
+cn: Alice Anderson
+sn: Anderson
+givenName: Alice
+mail: alice@bootable.ldap.test
+userPassword: alice-secret
+
+dn: uid=bob,ou=people,dc=bootable,dc=ldap,dc=test
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: inetOrgPerson
+uid: bob
+cn: Bob Brown
+sn: Brown
+givenName: Bob
+mail: bob@bootable.ldap.test
+userPassword: bob-secret
+
+dn: ou=groups,dc=bootable,dc=ldap,dc=test
+objectClass: top
+objectClass: organizationalUnit
+ou: groups
+
+dn: cn=teamleads,ou=groups,dc=bootable,dc=ldap,dc=test
+objectClass: top
+objectClass: groupOfNames
+cn: teamleads
+member: uid=alice,ou=people,dc=bootable,dc=ldap,dc=test
+member: uid=bob,ou=people,dc=bootable,dc=ldap,dc=test

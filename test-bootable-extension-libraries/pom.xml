@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-extension</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>test-bootable-extension-libraries</artifactId>
+    <packaging>pom</packaging>
+
+    <name>Test Bootable Extension Libraries</name>
+    <description>Aggregator of the libraries used by the bootable test extension tests. Every module of this
+        aggregator is a plain JAR that a test deployment can depend on; the modules are listed below and built
+        as part of the reactor.</description>
+
+    <modules>
+        <module>test-bootable-library-ldap</module>
+        <module>test-bootable-library-h2</module>
+        <module>test-bootable-library-kafka</module>
+        <module>test-bootable-library-oauth2</module>
+    </modules>
+</project>
