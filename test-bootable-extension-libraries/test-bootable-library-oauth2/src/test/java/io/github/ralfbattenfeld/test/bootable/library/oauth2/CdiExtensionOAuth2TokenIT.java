@@ -151,7 +151,7 @@ public class CdiExtensionOAuth2TokenIT {
     @Order(3)
     void deploymentProviderIssuesATokenTheDeploymentCanValidate() throws Exception {
         final var body = post(oauth2.tokenUrl(),
-                "grant_type=client_credentials&client_id=bootable-deployment&scope=openid");
+                "grant_type=client_credentials&client_id=bootable-deployment&client_secret=bootable-deployment&scope=openid");
         final var accessToken = JSON.readTree(body).path("access_token").asText();
         assertTrue(accessToken.chars().filter(c -> c == '.').count() == 2,
                 () -> "the provider of the deployment did not return a compact JWS: " + body);

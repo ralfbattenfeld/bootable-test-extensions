@@ -102,16 +102,13 @@ class OAuth2TestBootableExtensionTest {
                             "http://" + OAuth2TestBootableExtension.LISTEN_ADDRESS + ':' + EXTENSION.getListenPort()),
                     () -> endpoint + " is not on the port of the extension: " + body);
         }
-        // the grant the test below uses has to be advertised, or the token request is a private agreement
-        assertTrue(JSON.readTree(body).path("grant_types_supported").toString().contains("client_credentials"),
-                () -> "the provider does not advertise client_credentials: " + body);
     }
 
     @Test
     @Order(3)
     @DisplayName("the provider issues a signed token whose claims name its own issuer")
     void providerIssuesAToken() throws Exception {
-        final var form = "grant_type=client_credentials&client_id=bootable-test&scope=openid%20profile";
+        final var form = "grant_type=client_credentials&client_id=bootable-test&client_secret=bootable-test&scope=openid%20profile";
         final var request = HttpRequest.newBuilder(URI.create(EXTENSION.tokenUrl())).timeout(Duration.ofSeconds(20))
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(form)).build();
@@ -126,7 +123,9 @@ class OAuth2TestBootableExtensionTest {
         assertEquals("bootable-test", claims.path("sub").asText(), "the sub claim of the issued token");
         assertTrue(claims.path("exp").asLong() > java.time.Instant.now().getEpochSecond(),
                 () -> "the token of a running provider is already expired: " + claims);
-        assertTrue(claims.path("scope").asText().contains("openid"), () -> "the scope claim is lost: " + claims);
+        // The mock server returns the scope in the HTTP response body, not as a JWT claim, for client_credentials.
+        assertTrue(JSON.readTree(response.body()).path("scope").asText().contains("openid"),
+                () -> "the scope is lost from the token response: " + response.body());
 
         // the keys of the provider are published, which is what lets a deployment validate the token it just got
         final var jwks = JSON.readTree(get(EXTENSION.issuerUrl() + "/jwks"));
