@@ -35,6 +35,8 @@
         <version.formatter-maven-plugin>2.29.0</version.formatter-maven-plugin>
         <!-- AsciiDoc: the plugin that renders the sources of test-bootable-extension-docs -->
         <version.asciidoctor-maven-plugin>3.2.0</version.asciidoctor-maven-plugin>
+        <!-- Error Prone: the javac plugin of google/error-prone that checks the sources for bug patterns -->
+        <version.error-prone>2.53.0</version.error-prone>
         <formatter.configFile>${maven.multiModuleProjectDirectory}/config/eclipse-java-formatter.xml</formatter.configFile>
         <!-- Set to true to leave the sources untouched, e.g. -Dformatter.skip=true -->
         <formatter.skip>false</formatter.skip>
@@ -249,6 +251,33 @@
                     </configuration>
                 </plugin>
                 <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>3.13.0</version>
+                    <configuration>
+                        <!--
+                            Error Prone runs as a javac annotation processor plugin: the -Xplugin:ErrorProne
+                            argument activates it, -XDcompilePolicy=simple and the should-stop=ifError=FLOW
+                            compiler argument make javac keep going to the flow analysis phase so that
+                            processors see the final AST.
+                            A module that needs further processors (the core module: Lombok) lists them in its
+                            own annotationProcessorPaths with combine.self="override".
+                        -->
+                        <compilerArgs>
+                            <arg>-XDcompilePolicy=simple</arg>
+                            <arg>--should-stop=ifError=FLOW</arg>
+                            <arg>-Xplugin:ErrorProne</arg>
+                        </compilerArgs>
+                        <annotationProcessorPaths>
+                            <path>
+                                <groupId>com.google.errorprone</groupId>
+                                <artifactId>error_prone_core</artifactId>
+                                <version>${version.error-prone}</version>
+                            </path>
+                        </annotationProcessorPaths>
+                    </configuration>
+                </plugin>
+                <plugin>
                     <groupId>net.revelc.code.formatter</groupId>
                     <artifactId>formatter-maven-plugin</artifactId>
                     <version>${version.formatter-maven-plugin}</version>
@@ -296,4 +325,41 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!--
+            Error Prone auto-correct: applies the automatic fixes of the Error Prone checks to the sources.
+            Activate with:  mvn compile -P error-prone-autocorrect
+            (or mvn test-compile to patch the test sources as well). The compilation rewrites every source file
+            in place - Error Prone reports "Refactoring changes were successfully applied ... please check the
+            refactored code and recompile" - so review the result with git diff and rerun the build to confirm
+            the patched code still compiles. Checks without a fix proposal are only reported, never patched.
+        -->
+        <profile>
+            <id>error-prone-autocorrect</id>
+            <build>
+                <pluginManagement>
+                    <plugins>
+                        <plugin>
+                            <groupId>org.apache.maven.plugins</groupId>
+                            <artifactId>maven-compiler-plugin</artifactId>
+                            <configuration>
+                                <!--
+                                    Same compiler arguments as the build above, but -XepPatchLocation:IN_PLACE
+                                    tells Error Prone to write its fixes back into the source files instead of
+                                    only reporting them. combine.self="override" replaces the plain list of the
+                                    build instead of appending to it.
+                                -->
+                                <compilerArgs combine.self="override">
+                                    <arg>-XDcompilePolicy=simple</arg>
+                                    <arg>--should-stop=ifError=FLOW</arg>
+                                    <arg>-Xplugin:ErrorProne -XepPatchLocation:IN_PLACE</arg>
+                                </compilerArgs>
+                            </configuration>
+                        </plugin>
+                    </plugins>
+                </pluginManagement>
+            </build>
+        </profile>
+    </profiles>
 </project>

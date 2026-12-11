@@ -191,7 +191,7 @@ public class LdapTestBootableExtension implements ITestBootableExtension {
             // the explicit address is what getListenAddress() reports, the port 0 default makes the operating system
             // choose a free port, getListenPort() then reports the real one
             config.setListenerConfigs(InMemoryListenerConfig.createLDAPConfig(LISTENER_NAME,
-                    InetAddress.getByName(LISTEN_ADDRESS), port, null));
+                    InetAddress.getLoopbackAddress(), port, null));
             server = new InMemoryDirectoryServer(config);
             // The entry of the base DN comes before the import: the server registers the base DN as a suffix without
             // creating an entry of it, and the entries of an LDIF are added with add operations, which need the parent

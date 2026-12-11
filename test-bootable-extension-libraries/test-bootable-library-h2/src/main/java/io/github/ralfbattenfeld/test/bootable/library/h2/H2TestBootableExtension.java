@@ -1,5 +1,8 @@
 package io.github.ralfbattenfeld.test.bootable.library.h2;
 
+import com.google.common.base.Splitter;
+import io.github.ralfbattenfeld.test.bootable.extension.api.ITestBootableExtension;
+import jakarta.enterprise.context.ApplicationScoped;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
@@ -16,11 +19,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-
 import org.h2.tools.Server;
-
-import io.github.ralfbattenfeld.test.bootable.extension.api.ITestBootableExtension;
-import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * Starts and stops a real H2 database for the life time of a test, over the TCP server of H2:
@@ -350,7 +349,7 @@ public class H2TestBootableExtension implements ITestBootableExtension {
         try (var connection = DriverManager.getConnection(embeddedUrl(), _user, _password);
                 var statement = connection.createStatement()) {
             if (initSql != null && !initSql.isBlank()) {
-                for (final var sql : initSql.split(";")) {
+                for (final var sql : Splitter.on(';').split(initSql)) {
                     if (!sql.isBlank()) {
                         statement.execute(sql.trim());
                         statements++;

@@ -1,15 +1,13 @@
 package io.github.ralfbattenfeld.test.bootable.library.oauth2;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
-
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.MethodOrderer;
-import org.junit.jupiter.api.Order;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestMethodOrder;
-
+import com.google.common.base.Splitter;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -21,12 +19,13 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Properties;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
 
 /**
  * Asserts what {@link OAuth2TestBootableExtension} does with its two lifecycle calls, in this JVM: the OAuth2 provider
@@ -194,9 +193,9 @@ class OAuth2TestBootableExtensionTest {
 
     /** The claims of a compact JWS, as JSON: the second segment, base64url-decoded (padding added back). */
     private static String jwtPayload(final String jwt) {
-        final var segments = jwt.split("\\.");
-        assertEquals(3, segments.length, "not a compact JWS");
-        final var payload = Base64.getUrlDecoder().decode(pad(segments[1]));
+        final var segments = Splitter.on('.').splitToList(jwt);
+        assertEquals(3, segments.size(), "not a compact JWS");
+        final var payload = Base64.getUrlDecoder().decode(pad(segments.get(1)));
         return new String(payload, StandardCharsets.UTF_8);
     }
 

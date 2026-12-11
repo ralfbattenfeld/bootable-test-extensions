@@ -84,7 +84,7 @@ public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallba
                                 TimeUnit.MILLISECONDS.sleep(2000);
                                 if (serverCtx.process().isAlive()) {
                                     final var alreadyWaited = System.currentTimeMillis() - startTime;
-                                    final Long remaining = (bootableExtension.startupTimeout() * 1000) - alreadyWaited;
+                                    final Long remaining = (bootableExtension.startupTimeout() * 1000L) - alreadyWaited;
                                     if (remaining > 0) {
                                         _LOGGER.info("Waiting for server startup: " + remaining + "[ms]");
                                         TimeUnit.MILLISECONDS.sleep(remaining);

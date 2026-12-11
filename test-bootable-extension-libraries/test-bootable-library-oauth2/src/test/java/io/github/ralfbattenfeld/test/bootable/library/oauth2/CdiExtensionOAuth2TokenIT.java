@@ -6,6 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.common.base.Splitter;
+import com.google.common.collect.Iterables;
+import io.github.ralfbattenfeld.test.bootable.extension.cdi.TestBootableCdiExtension;
+import jakarta.inject.Inject;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -18,7 +23,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Properties;
-
 import org.apache.openejb.junit5.ExtensionMode;
 import org.apache.openejb.junit5.RunWithApplicationComposer;
 import org.apache.openejb.testing.CdiExtensions;
@@ -29,11 +33,6 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestMethodOrder;
-
-import com.fasterxml.jackson.databind.ObjectMapper;
-
-import io.github.ralfbattenfeld.test.bootable.extension.cdi.TestBootableCdiExtension;
-import jakarta.inject.Inject;
 
 /**
  * The OAuth2 library of this module, running as a bean of a real Jakarta EE deployment: the TomEE
@@ -224,11 +223,11 @@ public class CdiExtensionOAuth2TokenIT {
     }
 
     private static String jwtPayload(final String jwt) {
-        return new String(Base64.getUrlDecoder().decode(pad(jwt.split("\\.")[1])), StandardCharsets.UTF_8);
+        return new String(Base64.getUrlDecoder().decode(pad(Iterables.get(Splitter.on('.').split(jwt), 1))), StandardCharsets.UTF_8);
     }
 
     private static String jwtHeader(final String jwt) {
-        return new String(Base64.getUrlDecoder().decode(pad(jwt.split("\\.")[0])), StandardCharsets.UTF_8);
+        return new String(Base64.getUrlDecoder().decode(pad(Iterables.get(Splitter.on('.').split(jwt), 0))), StandardCharsets.UTF_8);
     }
 
     private static String pad(final String base64Url) {

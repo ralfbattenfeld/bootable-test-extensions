@@ -59,11 +59,21 @@
                     <artifactId>maven-compiler-plugin</artifactId>
                     <version>3.13.0</version>
                     <configuration>
-                        <annotationProcessorPaths>
+                        <!--
+                            Overrides the annotationProcessorPaths of the parent (Error Prone only): this module
+                            needs Lombok, and Lombok has to run before Error Prone so that the checks see the
+                            generated code. The Error Prone compilerArgs of the parent still apply.
+                        -->
+                        <annotationProcessorPaths combine.self="override">
                             <path>
                                 <groupId>org.projectlombok</groupId>
                                 <artifactId>lombok</artifactId>
                                 <version>${version.lombok}</version>
+                            </path>
+                            <path>
+                                <groupId>com.google.errorprone</groupId>
+                                <artifactId>error_prone_core</artifactId>
+                                <version>${version.error-prone}</version>
                             </path>
                         </annotationProcessorPaths>
                     </configuration>

@@ -1,26 +1,25 @@
 package io.github.ralfbattenfeld.test.bootable.extension.cdi;
 
+import static io.github.ralfbattenfeld.test.bootable.extension.cdi.BootableJarStartIT.BOOTABLE_JAR;
+import static io.github.ralfbattenfeld.test.bootable.extension.cdi.BootableJarStartIT.INSTALL_DIR;
+import static io.github.ralfbattenfeld.test.bootable.extension.cdi.BootableJarStartIT.MANAGEMENT_PORT;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
+import com.google.common.base.Splitter;
 import io.github.ralfbattenfeld.test.bootable.extension.BootableExtension;
 import io.github.ralfbattenfeld.test.bootable.extension.BootableExtensions;
 import io.github.ralfbattenfeld.test.bootable.extension.BootableJarConfig;
 import io.github.ralfbattenfeld.test.bootable.extension.BootableRunner;
-
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Arrays;
-
-import static io.github.ralfbattenfeld.test.bootable.extension.cdi.BootableJarStartIT.BOOTABLE_JAR;
-import static io.github.ralfbattenfeld.test.bootable.extension.cdi.BootableJarStartIT.INSTALL_DIR;
-import static io.github.ralfbattenfeld.test.bootable.extension.cdi.BootableJarStartIT.MANAGEMENT_PORT;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * Asserts what {@link TestBootableCdiExtension} does inside the bootable JAR: as a CDI portable extension it discovers
@@ -57,7 +56,7 @@ class CdiExtensionStartedIT {
 
     private static final Path MARKER_FILE_PATH = Path.of(MARKER_FILE);
 
-    private static final String LOG_FILE = BootableJarStartIT.INSTALL_DIR + "/standalone/log/server.log";
+    
 
     private static final String EXTENSION_BEAN = LoggingTestBootableExtension.class.getName();
 
@@ -150,7 +149,7 @@ class CdiExtensionStartedIT {
     /** The last log line containing {@code needle}, for a readable assertion message. */
     private static String lineOf(final String log, final String needle) {
         var line = "<none>";
-        for (var candidate : log.split("\n")) {
+        for (var candidate : Splitter.on('\n').split(log)) {
             if (candidate.contains(needle)) {
                 line = candidate.strip();
             }
