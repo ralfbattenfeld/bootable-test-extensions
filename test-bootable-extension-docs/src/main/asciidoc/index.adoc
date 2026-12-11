@@ -1,0 +1,56 @@
+= Bootable Test Extensions
+Ralf Battenfeld
+:toc: left
+:toclevels: 3
+:sectanchors:
+:source-highlighter: highlight.js
+:icons: font
+
+The bootable test extensions start a WildFly bootable JAR for a test, in the same JVM as the test, and let a
+test declare the resources it needs - an LDAP directory, a database, a Kafka broker, an OAuth2 provider - as
+beans of the deployment under test.
+
+== Modules
+
+[cols="1,2"]
+|===
+| Module | Content
+
+| `test-bootable-extension-core`
+| The API a test uses to declare and start a bootable JAR.
+
+| `test-bootable-extension-runtime`
+| The WildFly bootable JAR the tests run on.
+
+| `test-bootable-extension-cdi`
+| The portable extension that starts the extension beans of a deployment.
+
+| `test-bootable-extension-libraries`
+| The libraries a deployment carries: LDAP, H2, Kafka and OAuth2.
+
+| `test-bootable-extension-bom`
+| Bill of Materials with the versions of the modules and of the stack they are built against.
+|===
+
+== Using the BOM
+
+Declare the versions of the extension and of the WildFly / Jakarta EE stack once, by importing the BOM:
+
+The version of the snippet is the version of this build, written into it by the AsciiDoc attributes of the plugin:
+
+[source,xml,subs="attributes"]
+----
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>io.github.ralfbattenfeld</groupId>
+            <artifactId>test-bootable-extension-bom</artifactId>
+            <version>{project-version}</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
+----
+
+The modules of the extension can be declared in a `<dependency>` without a version afterwards.

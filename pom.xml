@@ -14,6 +14,7 @@
         <module>test-bootable-extension-runtime</module>
         <module>test-bootable-extension-libraries</module>
         <module>test-bootable-extension-bom</module>
+        <module>test-bootable-extension-docs</module>
     </modules>
 
     <properties>
@@ -32,6 +33,8 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- Java sources are formatted to 160 columns, see config/eclipse-java-formatter.xml -->
         <version.formatter-maven-plugin>2.29.0</version.formatter-maven-plugin>
+        <!-- AsciiDoc: the plugin that renders the sources of test-bootable-extension-docs -->
+        <version.asciidoctor-maven-plugin>3.2.0</version.asciidoctor-maven-plugin>
         <formatter.configFile>${maven.multiModuleProjectDirectory}/config/eclipse-java-formatter.xml</formatter.configFile>
         <!-- Set to true to leave the sources untouched, e.g. -Dformatter.skip=true -->
         <formatter.skip>false</formatter.skip>
@@ -264,6 +267,24 @@
                             </goals>
                         </execution>
                     </executions>
+                </plugin>
+                <plugin>
+                    <groupId>org.asciidoctor</groupId>
+                    <artifactId>asciidoctor-maven-plugin</artifactId>
+                    <version>${version.asciidoctor-maven-plugin}</version>
+                    <!--
+                        The sources are read from src/main/asciidoc, the default source directory of the plugin, so a
+                        module that declares the plugin below declares no source directory of its own. The rendered
+                        pages go to target/generated-docs.
+                    -->
+                    <configuration>
+                        <backend>html5</backend>
+                        <outputDirectory>${project.build.directory}/generated-docs</outputDirectory>
+                        <attributes>
+                            <!-- {project-version} in an .adoc file resolves to the version of this build -->
+                            <project-version>${project.version}</project-version>
+                        </attributes>
+                    </configuration>
                 </plugin>
             </plugins>
         </pluginManagement>
