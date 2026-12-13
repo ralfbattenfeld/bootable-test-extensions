@@ -7,8 +7,12 @@ Ralf Battenfeld
 :icons: font
 
 The bootable test extensions start a WildFly bootable JAR for a test, in the same JVM as the test, and let a
-test declare the resources it needs - an LDAP directory, a database, a Kafka broker, an OAuth2 provider - as
-beans of the deployment under test.
+test declare the resources it needs - an LDAP directory, a database, a Kafka broker, a ToxiProxy in front of it,
+an ActiveMQ broker, an OAuth2 provider, a WireMock HTTP stub, a MongoDB database, a Redis server - as beans of
+the deployment under test.
+
+For the end-user documentation - how to run a test with the CDI extensions, configure the test resource libraries
+and write your own test resource - see the link:user-guide.html[User Guide].
 
 == Modules
 
@@ -26,7 +30,7 @@ beans of the deployment under test.
 | The portable extension that starts the extension beans of a deployment.
 
 | `test-bootable-extension-libraries`
-| The libraries a deployment carries: LDAP, H2, Kafka and OAuth2.
+| The libraries a deployment carries: LDAP, H2, Apache Derby, Kafka, the Kafka chaos proxy (ToxiProxy), ActiveMQ, OAuth2, WireMock HTTP stubs, MongoDB and Redis.
 
 | `test-bootable-extension-bom`
 | Bill of Materials with the versions of the modules and of the stack they are built against.

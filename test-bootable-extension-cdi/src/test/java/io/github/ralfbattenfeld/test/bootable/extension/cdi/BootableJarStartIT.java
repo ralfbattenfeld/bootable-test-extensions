@@ -1,10 +1,20 @@
 package io.github.ralfbattenfeld.test.bootable.extension.cdi;
 
+import static io.github.ralfbattenfeld.test.bootable.extension.cdi.BootableJarStartIT.BOOTABLE_JAR;
+import static io.github.ralfbattenfeld.test.bootable.extension.cdi.BootableJarStartIT.INSTALL_DIR;
+import static io.github.ralfbattenfeld.test.bootable.extension.cdi.BootableJarStartIT.MANAGEMENT_PORT;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import io.github.ralfbattenfeld.test.bootable.extension.BootableExtension;
 import io.github.ralfbattenfeld.test.bootable.extension.BootableExtensions;
 import io.github.ralfbattenfeld.test.bootable.extension.BootableJarConfig;
 import io.github.ralfbattenfeld.test.bootable.extension.BootableRunner;
-
+import java.net.InetAddress;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
 import org.jboss.as.controller.client.ModelControllerClient;
 import org.jboss.dmr.ModelNode;
 import org.junit.jupiter.api.AfterAll;
@@ -14,17 +24,6 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.wildfly.plugin.tools.server.ServerManager;
-
-import java.net.InetAddress;
-import java.nio.file.Files;
-import java.nio.file.Path;
-
-import static io.github.ralfbattenfeld.test.bootable.extension.cdi.BootableJarStartIT.BOOTABLE_JAR;
-import static io.github.ralfbattenfeld.test.bootable.extension.cdi.BootableJarStartIT.INSTALL_DIR;
-import static io.github.ralfbattenfeld.test.bootable.extension.cdi.BootableJarStartIT.MANAGEMENT_PORT;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Starts the bootable JAR produced by this module (target/${bootable.jar.name} =
@@ -82,7 +81,7 @@ class BootableJarStartIT {
             op.get("name").set("server-state");
             final var result = client.execute(op);
             assertEquals("success", result.get("outcome").asString(), () -> result.toString());
-            assertEquals("running", result.get("result").asString().toLowerCase());
+            assertEquals("running", result.get("result").asString().toLowerCase(Locale.ROOT));
         }
     }
 

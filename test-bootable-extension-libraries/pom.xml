@@ -21,7 +21,13 @@
     <modules>
         <module>test-bootable-library-ldap</module>
         <module>test-bootable-library-h2</module>
+        <module>test-bootable-library-derby</module>
         <module>test-bootable-library-kafka</module>
+        <module>test-bootable-library-kafka-toxiproxy</module>
+        <module>test-bootable-library-activemq</module>
         <module>test-bootable-library-oauth2</module>
+        <module>test-bootable-library-wiremock</module>
+        <module>test-bootable-library-mongo</module>
+        <module>test-bootable-library-redis</module>
     </modules>
 </project>

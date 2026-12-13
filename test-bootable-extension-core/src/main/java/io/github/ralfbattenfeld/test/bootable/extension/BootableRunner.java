@@ -27,8 +27,6 @@ public class BootableRunner {
 
     private static final Logger _LOGGER = Logger.getAnonymousLogger();
 
-    private static final AtomicBoolean _Initialized = new AtomicBoolean();
-
     private Map<String, String> env;
 
     private ServerManager serverManager;
@@ -108,7 +106,7 @@ public class BootableRunner {
                 }
 
                 if (config.isWaitRemainingStartupTime()) {
-                    var waitTime = config.getStartupTimeout() * 1000 - (System.currentTimeMillis() - startTime);
+                    var waitTime = config.getStartupTimeout() * 1000L - (System.currentTimeMillis() - startTime);
                     _LOGGER.info(String.format("Wait for Server: %d [ms]", waitTime));
                     TimeUnit.MILLISECONDS.sleep(waitTime);
                 }
