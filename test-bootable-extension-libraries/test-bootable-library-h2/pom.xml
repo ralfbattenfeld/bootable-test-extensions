@@ -18,20 +18,6 @@
         reachable over JDBC, for the life time of a test deployment.</description>
 
     <dependencies>
-
-        <!--
-            Weld JUnit Jupiter: the Weld SE container of the Weld IT, version managed in the root POM. Declared
-            FIRST on purpose: Weld 7 needs the CDI 5 API (jakarta.cdi-api 5.0.0, a dependency of weld-se-core),
-            while the test classpath also carries the CDI 4.1 API of the jakartaee-api dependencies below - the
-            first jar on the classpath wins the duplicate jakarta.enterprise.inject.spi.* classes, and Weld breaks
-            with a NoSuchMethodError on the Bean of the CDI 4.1 API. Keep this dependency above the jakartaee-api
-            and the openejb-junit5 dependencies.
-        -->
-        <dependency>
-            <groupId>org.jboss.weld</groupId>
-            <artifactId>weld-junit-jupiter</artifactId>
-            <scope>test</scope>
-        </dependency>
         <!-- Jakarta EE 11 platform API: @ApplicationScoped, the bean-defining annotation that makes this module's
              extension a bean of a deployment, so that TestBootableCdiExtension discovers and starts it. Provided by
              the server, therefore not part of the deployment. -->
@@ -89,7 +75,6 @@
             <artifactId>openejb-junit5</artifactId>
             <scope>test</scope>
         </dependency>
-
     </dependencies>
 
     <build>
