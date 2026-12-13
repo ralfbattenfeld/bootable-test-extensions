@@ -6,7 +6,6 @@ import static io.github.ralfbattenfeld.test.bootable.extension.cdi.BootableJarSt
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
-import com.google.common.base.Splitter;
 import io.github.ralfbattenfeld.test.bootable.extension.BootableExtension;
 import io.github.ralfbattenfeld.test.bootable.extension.BootableExtensions;
 import io.github.ralfbattenfeld.test.bootable.extension.BootableJarConfig;
@@ -55,8 +54,6 @@ class CdiExtensionStartedIT {
     static final String MARKER_FILE = "target/cdi-extension-markers-it.txt";
 
     private static final Path MARKER_FILE_PATH = Path.of(MARKER_FILE);
-
-    
 
     private static final String EXTENSION_BEAN = LoggingTestBootableExtension.class.getName();
 
@@ -149,7 +146,7 @@ class CdiExtensionStartedIT {
     /** The last log line containing {@code needle}, for a readable assertion message. */
     private static String lineOf(final String log, final String needle) {
         var line = "<none>";
-        for (var candidate : Splitter.on('\n').split(log)) {
+        for (var candidate : log.split("\n")) {
             if (candidate.contains(needle)) {
                 line = candidate.strip();
             }

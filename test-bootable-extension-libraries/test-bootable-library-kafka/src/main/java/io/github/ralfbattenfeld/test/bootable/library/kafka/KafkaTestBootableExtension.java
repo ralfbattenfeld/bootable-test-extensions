@@ -1,6 +1,5 @@
 package io.github.ralfbattenfeld.test.bootable.library.kafka;
 
-import com.google.common.base.Splitter;
 import io.github.ralfbattenfeld.test.bootable.extension.api.ITestBootableExtension;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.io.IOException;
@@ -585,7 +584,8 @@ public class KafkaTestBootableExtension implements ITestBootableExtension {
         settings.setProperty("auto.create.topics.enable", Boolean.toString(Boolean.parseBoolean(
                 properties.getProperty(AUTO_CREATE_PROPERTY, Boolean.toString(DEFAULT_AUTO_CREATE_TOPICS)))));
         // The settings of the configuration that are broker settings: key=value pairs, and a file, in that order.
-        for (final var pair : Splitter.on(';').split(properties.getProperty(BROKER_CONFIG_PROPERTY, ""))) {
+        // An empty segment, the empty property splits into, carries no '=' and is skipped below.
+        for (final var pair : properties.getProperty(BROKER_CONFIG_PROPERTY, "").split(";")) {
             final var equals = pair.indexOf('=');
             if (equals > 0) {
                 settings.setProperty(pair.substring(0, equals).trim(), pair.substring(equals + 1).trim());

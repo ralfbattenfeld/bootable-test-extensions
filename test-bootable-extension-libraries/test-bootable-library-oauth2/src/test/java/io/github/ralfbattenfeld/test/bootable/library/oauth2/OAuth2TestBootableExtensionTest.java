@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.google.common.base.Splitter;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -18,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.List;
 import java.util.Properties;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -193,7 +193,7 @@ class OAuth2TestBootableExtensionTest {
 
     /** The claims of a compact JWS, as JSON: the second segment, base64url-decoded (padding added back). */
     private static String jwtPayload(final String jwt) {
-        final var segments = Splitter.on('.').splitToList(jwt);
+        final var segments = List.of(jwt.split("\\."));
         assertEquals(3, segments.size(), "not a compact JWS");
         final var payload = Base64.getUrlDecoder().decode(pad(segments.get(1)));
         return new String(payload, StandardCharsets.UTF_8);

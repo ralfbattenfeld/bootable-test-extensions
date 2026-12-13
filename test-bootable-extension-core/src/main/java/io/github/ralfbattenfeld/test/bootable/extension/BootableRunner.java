@@ -27,8 +27,6 @@ public class BootableRunner {
 
     private static final Logger _LOGGER = Logger.getAnonymousLogger();
 
-    
-
     private Map<String, String> env;
 
     private ServerManager serverManager;

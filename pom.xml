@@ -22,11 +22,27 @@
         <version.lombok>1.18.38</version.lombok>
         <version.unboundid-ldapsdk>7.0.6</version.unboundid-ldapsdk>
         <version.h2>2.5.252</version.h2>
+        <version.derby>10.17.1.0</version.derby>
         <version.kafka>4.4.0</version.kafka>
         <version.mock-oauth2-server>7.0.2</version.mock-oauth2-server>
+        <!-- WireMock: the HTTP stub server the wiremock library module starts in the JVM of the deployment -->
+        <version.wiremock>3.10.0</version.wiremock>
+        <!-- Flapdoodle EmbedMongo: the embedded MongoDB server (a mongod child process, downloaded on first start)
+             the mongo library module runs for the deployment, and the MongoDB driver its optional client side is
+             typed with - the version the embed artifact itself was built against -->
+        <version.flapdoodle-embed-mongo>5.0.0</version.flapdoodle-embed-mongo>
+        <version.mongodb-driver>4.4.2</version.mongodb-driver>
+        <!-- jedis-mock: the embedded Redis server (the Redis protocol - RESP - implemented on a ServerSocket of the
+             JVM) the redis library module runs for the deployment; it carries the Jedis client transitively -->
+        <version.jedis-mock>1.1.22</version.jedis-mock>
+        <!-- ToxiProxy: the Java client of the chaos proxy the Kafka chaos library tests consumers and producers with -->
+        <version.toxiproxy-java>2.1.11</version.toxiproxy-java>
+        <!-- ActiveMQ: the embedded broker and the JMS client the ActiveMQ library module runs in the JVM of the deployment -->
+        <version.activemq>6.4.0</version.activemq>
         <!-- SLF4J: the API the Kafka broker logs through, and the jdk14 binding that routes those lines into JUL -->
         <version.slf4j>2.0.20</version.slf4j>
         <version.openejb-junit5>11.0.0-M2</version.openejb-junit5>
+        <version.weld-junit-jupiter>6.0.0.Final</version.weld-junit-jupiter>
         <jakartaee.version>11.0.0</jakartaee.version>
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
@@ -95,6 +111,38 @@
             </dependency>
 
             <!--
+                Apache Derby: the engine + embedded client (derby), the DRDA network server (derbynet) and the DRDA
+                client driver (derbyclient) the Derby library module starts, stops and connects with. derbynet
+                carries derbyshared, the boot code of the server, transitively; derbyclient is what
+                org.apache.derby.jdbc.ClientDriver - the driver of the jdbc:derby:// URLs - delegates to.
+            -->
+            <dependency>
+                <groupId>org.apache.derby</groupId>
+                <artifactId>derby</artifactId>
+                <version>${version.derby}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.derby</groupId>
+                <artifactId>derbynet</artifactId>
+                <version>${version.derby}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.derby</groupId>
+                <artifactId>derbyclient</artifactId>
+                <version>${version.derby}</version>
+            </dependency>
+            <!--
+                Where org.apache.derby.jdbc.ClientDriver and EmbeddedDriver live: the Derby 10.17 jars split the
+                drivers out of the engine (derby) into this tools jar. derbynet carries it transitively, but the
+                modules whose code names a driver class declares it themselves.
+            -->
+            <dependency>
+                <groupId>org.apache.derby</groupId>
+                <artifactId>derbytools</artifactId>
+                <version>${version.derby}</version>
+            </dependency>
+
+            <!--
                 nav mock-oauth2-server: an OpenID Connect provider in the JVM. MockOAuth2Server starts a Jetty HTTP
                 server that serves /.well-known/openid-configuration, /token, /authorize, /jwks and /introspect below
                 its issuer path, signs the tokens it issues with its own generated RSA key, and records the requests it
@@ -108,6 +156,51 @@
                 <groupId>no.nav.security</groupId>
                 <artifactId>mock-oauth2-server</artifactId>
                 <version>${version.mock-oauth2-server}</version>
+            </dependency>
+
+            <!--
+                WireMock: an HTTP stub server in the JVM. WireMockServer starts a Jetty HTTP server that answers
+                whatever stubs a test registers on it - status, headers and body per request pattern - and records the
+                requests it answered, so the HTTP stub library module gives a test deployment a real, controllable
+                endpoint on a real port, with no external process. Its transitive dependencies are the Jetty server
+                (org.eclipse.jetty) and Jackson for the JSON of the stubs and the request log.
+            -->
+            <dependency>
+                <groupId>org.wiremock</groupId>
+                <artifactId>wiremock</artifactId>
+                <version>${version.wiremock}</version>
+            </dependency>
+
+            <!--
+                de.flapdoodle.embed.mongo: the embedded MongoDB the mongo library module runs for a deployment. On
+                first start it downloads the mongod binary of the configured version into a local cache and runs it
+                as a child process - the server is a real MongoDB, reachable over the wire protocol, with no
+                installation. The MongoDB Java driver is an OPTIONAL dependency of the embed artifact: a deployment
+                that stores data in the embedded server declares mongodb-driver-sync itself, at the version the embed
+                artifact was built against.
+            -->
+            <dependency>
+                <groupId>de.flapdoodle.embed</groupId>
+                <artifactId>de.flapdoodle.embed.mongo</artifactId>
+                <version>${version.flapdoodle-embed-mongo}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.mongodb</groupId>
+                <artifactId>mongodb-driver-sync</artifactId>
+                <version>${version.mongodb-driver}</version>
+            </dependency>
+
+            <!--
+                jedis-mock: the embedded Redis the redis library module runs for a deployment. RedisServer implements
+                the Redis protocol (RESP) on a ServerSocket of the JVM of the deployment and serves the Jedis client -
+                a compile dependency of jedis-mock, so the client a test (or the code under test of a deployment) talks
+                to the store with comes in transitively. No external process, no installation: the server is the JVM
+                itself, on an ephemeral port by default.
+            -->
+            <dependency>
+                <groupId>com.github.fppt</groupId>
+                <artifactId>jedis-mock</artifactId>
+                <version>${version.jedis-mock}</version>
             </dependency>
 
             <!--
@@ -169,6 +262,37 @@
             </dependency>
 
             <!--
+                ToxiProxy: the pure Java client of the ToxiProxy chaos proxy, the one behind the Kafka chaos library
+                module. It talks the HTTP API of a running ToxiProxy server (the toxiproxy-java artifact is the client
+                only - the server is the Go binary a test provides with toxiproxy.executable or runs itself), and
+                carries Gson, whose types the client's API is typed with.
+            -->
+            <dependency>
+                <groupId>eu.rekawek.toxiproxy</groupId>
+                <artifactId>toxiproxy-java</artifactId>
+                <version>${version.toxiproxy-java}</version>
+            </dependency>
+
+            <!--
+                Apache ActiveMQ, the broker the ActiveMQ library module runs in the JVM of the deployment:
+                activemq-broker is the broker itself (org.apache.activemq.broker.BrokerService with its transport
+                connectors, the classes the library starts and stops in the JVM of the deployment), and it carries
+                activemq-client - the JMS client (org.apache.activemq.ActiveMQConnectionFactory) and the jakarta.jms
+                API it implements. No external process, no container: the broker starts in the JVM of the deployment,
+                non-persistent, on an ephemeral port by default.
+            -->
+            <dependency>
+                <groupId>org.apache.activemq</groupId>
+                <artifactId>activemq-broker</artifactId>
+                <version>${version.activemq}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.activemq</groupId>
+                <artifactId>activemq-client</artifactId>
+                <version>${version.activemq}</version>
+            </dependency>
+
+            <!--
                 SLF4J, the logging API of the Kafka broker. The Kafka JARs declare slf4j-api at runtime scope (1.7.36),
                 so a module that names org.slf4j.LoggerFactory in its own code - the Kafka library module hands a logger
                 to the start-up of the broker - declares the API itself. The 2.x API is source and binary compatible
@@ -196,6 +320,17 @@
                 <groupId>org.apache.tomee</groupId>
                 <artifactId>openejb-junit5</artifactId>
                 <version>${version.openejb-junit5}</version>
+            </dependency>
+
+            <!--
+                Weld JUnit Jupiter: the Weld SE container (Weld CDI 4.x implementation) as a JUnit 5 test
+                extension, the second container the CDI extension of this project is run against - next to the
+                TomEE OpenEJB ApplicationComposer above - so the extension beans are proved to start in Weld too.
+            -->
+            <dependency>
+                <groupId>org.jboss.weld</groupId>
+                <artifactId>weld-junit-jupiter</artifactId>
+                <version>${version.weld-junit-jupiter}</version>
             </dependency>
         </dependencies>
 

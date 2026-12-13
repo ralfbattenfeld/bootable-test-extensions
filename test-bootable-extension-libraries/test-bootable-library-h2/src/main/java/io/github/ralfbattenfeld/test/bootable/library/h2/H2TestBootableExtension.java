@@ -1,6 +1,5 @@
 package io.github.ralfbattenfeld.test.bootable.library.h2;
 
-import com.google.common.base.Splitter;
 import io.github.ralfbattenfeld.test.bootable.extension.api.ITestBootableExtension;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.io.IOException;
@@ -349,7 +348,7 @@ public class H2TestBootableExtension implements ITestBootableExtension {
         try (var connection = DriverManager.getConnection(embeddedUrl(), _user, _password);
                 var statement = connection.createStatement()) {
             if (initSql != null && !initSql.isBlank()) {
-                for (final var sql : Splitter.on(';').split(initSql)) {
+                for (final var sql : initSql.split(";")) {
                     if (!sql.isBlank()) {
                         statement.execute(sql.trim());
                         statements++;

@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-extension-libraries</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>test-bootable-library-kafka-toxiproxy</artifactId>
+    <packaging>jar</packaging>
+
+    <name>Test Bootable Library Kafka ToxiProxy</name>
+    <description>Kafka chaos library of the bootable test extension tests: puts a ToxiProxy in front of a Kafka
+        broker for the life time of a test deployment, so a test can cut, slow down or otherwise poison the traffic
+        of its producers and consumers on purpose.</description>
+
+    <properties>
+        <!--
+            The ToxiProxy server the ITs of this module run against, and the binary the chaos extension may start
+            itself: the defaults are the defaults of the extension, and a -Dtoxiproxy.port=... on the Maven command
+            line overrides them. Failsafe does not forward the system properties of the Maven JVM to the JVM it
+            forks, so they are passed below, explicitly.
+        -->
+        <toxiproxy.host>127.0.0.1</toxiproxy.host>
+        <toxiproxy.port>8474</toxiproxy.port>
+        <toxiproxy.executable/>
+    </properties>
+
+    <dependencies>
+
+        <!--
+            Weld JUnit Jupiter: the Weld SE container of the Weld IT, version managed in the root POM. Declared
+            FIRST on purpose: Weld 7 needs the CDI 5 API (jakarta.cdi-api 5.0.0, a dependency of weld-se-core),
+            while the test classpath also carries the CDI 4.1 API of the jakartaee-api dependencies below - the
+            first jar on the classpath wins the duplicate jakarta.enterprise.inject.spi.* classes, and Weld breaks
+            with a NoSuchMethodError on the Bean of the CDI 4.1 API. Keep this dependency above the jakartaee-api
+            and the openejb-junit5 dependencies.
+        -->
+        <dependency>
+            <groupId>org.jboss.weld</groupId>
+            <artifactId>weld-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Jakarta EE 11 platform API: @ApplicationScoped, the bean-defining annotation that makes this module's
+             extension a bean of a deployment, so that TestBootableCdiExtension discovers and starts it. Provided by
+             the server, therefore not part of the deployment. -->
+        <dependency>
+            <groupId>jakarta.platform</groupId>
+            <artifactId>jakarta.jakartaee-api</artifactId>
+            <version>${jakartaee.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- ITestBootableExtension, the interface this module's extension implements. 'provided': a deployment that
+             carries this library JAR also carries the API classes (the CDI module copies them into its own JAR), so
+             this module must not add a second copy of them to the deployment. -->
+        <dependency>
+            <groupId>io.github.ralfbattenfeld</groupId>
+            <artifactId>test-bootable-extension-core</artifactId>
+            <version>${project.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!--
+            The Kafka library of this project: the chaos proxy is meant for the broker of that module, and this
+            extension injects its KafkaTestBootableExtension bean to find the endpoint of the running broker (the
+            upstream of the proxy) without a test having to configure it twice. Compile scope, not test scope: the
+            injection point of the extension names the class, so a deployment that carries this library carries the
+            broker library with it.
+        -->
+        <dependency>
+            <groupId>io.github.ralfbattenfeld</groupId>
+            <artifactId>test-bootable-library-kafka</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <!--
+            The Kafka clients the chaos helpers of the extension are typed with (KafkaProducer, KafkaConsumer, Admin):
+            a test produces to and consumes from the broker through the proxy with them, version managed in the root
+            POM. Also arrives transitively with the Kafka library above; a module that compiles against types names
+            them itself.
+        -->
+        <dependency>
+            <groupId>org.apache.kafka</groupId>
+            <artifactId>kafka-clients</artifactId>
+        </dependency>
+
+        <!--
+            ToxiProxy: the pure Java client of the ToxiProxy chaos proxy, version managed in the root POM. It talks
+            the HTTP API of a ToxiProxy server - the Go binary of the ToxiProxy project - which is either already
+            running where toxiproxy.host:toxiproxy.port says, or started from the binary toxiproxy.executable names.
+            Gson, its transitive, types the JSON of the API.
+        -->
+        <dependency>
+            <groupId>eu.rekawek.toxiproxy</groupId>
+            <artifactId>toxiproxy-java</artifactId>
+        </dependency>
+
+        <!-- SLF4J binding: the IT of this module composes the Kafka library too, and its broker logs through SLF4J;
+             slf4j-jdk14 is what publishes those lines into java.util.logging of the test JVM. -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-jdk14</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!--
+            The CDI side of the project, as a test dependency only: the IT boots a Jakarta EE container with the TomEE
+            ApplicationComposer, registers TestBootableCdiExtension of this project as a portable CDI extension of the
+            composed application, and lets it discover + start the extension beans of the application - the Kafka
+            extension and this module's chaos extension both included.
+        -->
+        <dependency>
+            <groupId>io.github.ralfbattenfeld</groupId>
+            <artifactId>test-bootable-extension-cdi</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- TomEE OpenEJB JUnit 5 ApplicationComposer: the Jakarta EE container of the IT, version managed in the root POM -->
+        <dependency>
+            <groupId>org.apache.tomee</groupId>
+            <artifactId>openejb-junit5</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!--
+                The IT boots a container, starts the Kafka broker of the Kafka library and a ToxiProxy server in front
+                of it, so it runs as an integration test (integration-test phase), like the ITs of the other library
+                modules:
+                    mvn verify
+                Both tests of this module need a ToxiProxy server and skip themselves when none is available: point
+                -Dtoxiproxy.executable at a toxiproxy-server binary, or run a server on 127.0.0.1:8474.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <!--
+                        The system properties of the Maven JVM do not reach the JVM Failsafe forks: the three
+                        properties the ITs and the chaos extension configure the ToxiProxy server with are passed
+                        explicitly, the -Dtoxiproxy.port=... of the command line overriding the defaults above.
+                    -->
+                    <systemPropertyVariables>
+                        <toxiproxy.host>${toxiproxy.host}</toxiproxy.host>
+                        <toxiproxy.port>${toxiproxy.port}</toxiproxy.port>
+                        <toxiproxy.executable>${toxiproxy.executable}</toxiproxy.executable>
+                    </systemPropertyVariables>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -212,7 +212,7 @@ public class LdapTestBootableExtension implements ITestBootableExtension {
                     START_MARKER + " " + getClass().getName() + " startCount=" + startCount + " url=" + url()
                             + " baseDn=" + _baseDn + " bindDn=" + _bindDn + " baseEntryAdded=" + baseEntry + " entries="
                             + server.countEntries());
-        } catch (LDAPException | IOException | RuntimeException ex) {
+        } catch (LDAPException | RuntimeException ex) {
             if (server != null) {
                 server.close();
             }
