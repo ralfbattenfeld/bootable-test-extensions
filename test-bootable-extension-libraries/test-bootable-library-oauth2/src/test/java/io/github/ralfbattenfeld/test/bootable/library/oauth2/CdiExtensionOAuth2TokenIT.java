@@ -6,9 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import io.github.ralfbattenfeld.test.bootable.extension.cdi.TestBootableCdiExtension;
-import jakarta.inject.Inject;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -21,6 +18,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Properties;
+
 import org.apache.openejb.junit5.ExtensionMode;
 import org.apache.openejb.junit5.RunWithApplicationComposer;
 import org.apache.openejb.testing.CdiExtensions;
@@ -31,6 +29,11 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestMethodOrder;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import io.github.ralfbattenfeld.test.bootable.extension.cdi.TestBootableCdiExtension;
+import jakarta.inject.Inject;
 
 /**
  * The OAuth2 library of this module, running as a bean of a real Jakarta EE deployment: the TomEE
