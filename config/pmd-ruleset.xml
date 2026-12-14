@@ -1,0 +1,58 @@
+<?xml version="1.0"?>
+<ruleset xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0
+                             https://pmd.sourceforge.io/ruleset_2_0_0.xsd"
+         name="test-bootable-extensions">
+    <description>
+        Curated ruleset: complements the two quality gates the build already runs - Error Prone (bug patterns, at
+        compile time) and the Eclipse formatter (style, at process-sources time). PMD scans sources, not bytecode,
+        and focuses here on what neither of them covers: code health and the thread/server lifecycle that the whole
+        framework is about. Load the same file in the IDE (IntelliJ PMD plugin) to see the violations the build sees.
+    </description>
+
+    <!--
+        Thread and server lifecycle correctness: the core of this project. TestBootableCdiExtension starts and stops
+        the resource beans, the library extensions run servers, child processes and lifecycle threads - the rules of
+        this category (double-checked locking, non-thread-safe singletons, unsynchronized overrides, ...) are the
+        highest-value ones here, so the category is taken whole.
+        AvoidUsingVolatile is excluded from it: the rule is a blanket discouragement of volatile, but every volatile
+        field of this project is the correct primitive for what it is - lifecycle state of an @ApplicationScoped bean
+        or runner, written by the thread that starts the deployment and read by test or shutdown threads, with no
+        invariant tying fields together (so no lock is needed, and removing volatile would be a data race). The
+        rule would flag exactly those deliberate fields and nothing else the category catches.
+    -->
+    <rule ref="category/java/multithreading.xml">
+        <exclude name="AvoidUsingVolatile"/>
+    </rule>
+
+    <!--
+        Best practices minus the rules that belong to another tool or contradict a deliberate convention:
+        - AvoidReassigningParameters: a style-level opinion, the formatter's territory.
+        - UnusedFormalParameter: interface implementations and template methods legitimately carry placeholders.
+        - JUnit5TestShouldBePackagePrivate: the test classes of this project are deliberately public - the TomEE
+          composer invokes their @Configuration/@BeforeAll members reflectively from its own package (see the
+          comment on CdiExtensionMongoIT), so the rule would flag every IT of every library.
+        - GuardLogStatement: the rule wants every logger call wrapped in an isLoggable guard, which pays off only
+          where the level is usually disabled and the argument is expensive. This project logs through anonymous
+          JUL loggers at INFO and above - enabled by default, so a guard is pure boilerplate - and its few FINE /
+          FINER calls sit on one-shot shutdown and error paths. Supplier-lambda logging (_LOGGER.warning(() -> ...))
+          is already recognized by PMD as cheap and is not flagged.
+    -->
+    <rule ref="category/java/bestpractices.xml">
+        <exclude name="AvoidReassigningParameters"/>
+        <exclude name="UnusedFormalParameter"/>
+        <exclude name="JUnit5TestShouldBePackagePrivate"/>
+        <exclude name="GuardLogStatement"/>
+    </rule>
+
+    <!--
+        Deliberately NOT included:
+        - category/java/errorprone.xml: Error Prone already runs at compile time and catches those bug patterns;
+          PMD's versions of the rules would double-report and are noisier.
+        - category/java/codestyle.xml: formatting belongs to the formatter plugin, and the default naming rules
+          would fight the project's deliberate _field_ / _LOGGER conventions.
+        - category/java/documentation.xml: the sources carry Javadoc where it matters; enforcing a blanket
+          Javadoc-on-everything rule would only grow noise.
+    -->
+</ruleset>

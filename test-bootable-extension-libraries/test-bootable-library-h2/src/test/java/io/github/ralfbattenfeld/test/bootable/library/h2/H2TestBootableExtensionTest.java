@@ -98,9 +98,15 @@ class H2TestBootableExtensionTest {
     @DisplayName("a TCP client may use the database, it may not create one of its own")
     void clientCannotCreateItsOwnDatabase() {
         final var url = "jdbc:h2:" + EXTENSION.tcpUrl() + "/intruder";
-        final var ex = assertThrows(SQLException.class, () -> DriverManager.getConnection(url, "sa", "sa"),
-                () -> "a client created the database " + url + " although "
-                        + H2TestBootableExtension.IF_NOT_EXISTS_PROPERTY + " is off");
+        // The credentials of the extension itself, not hardcoded ones: the assertion is about the default user the
+        // configuration set. The connection is closed should it ever open - reaching the end of the lambda means the
+        // client created the database, which the assertion below then fails on.
+        final var ex = assertThrows(SQLException.class, () -> {
+            try (var ignored = DriverManager.getConnection(url, EXTENSION.getUser(), EXTENSION.getPassword())) {
+                // no-op: the client opened the database although it may not
+            }
+        }, () -> "a client created the database " + url + " although " + H2TestBootableExtension.IF_NOT_EXISTS_PROPERTY
+                + " is off");
         assertTrue(ex.getMessage().contains("intruder"),
                 () -> "not the refusal of the new database: " + ex.getMessage());
     }
@@ -130,8 +136,12 @@ class H2TestBootableExtensionTest {
         assertFalse(EXTENSION.isStarted(), "stop() did not leave the extension in the stopped state");
         assertThrows(IllegalStateException.class, EXTENSION::connect,
                 "the extension hands out a connection after stop()");
-        assertThrows(SQLException.class, () -> DriverManager.getConnection(jdbcUrl, "sa", "sa"),
-                () -> "a server is still answering on " + jdbcUrl);
+        // Closed should it ever open: reaching the end of the lambda means a server is still answering.
+        assertThrows(SQLException.class, () -> {
+            try (var ignored = DriverManager.getConnection(jdbcUrl, EXTENSION.getUser(), EXTENSION.getPassword())) {
+                // no-op: the stopped server is still answering
+            }
+        }, () -> "a server is still answering on " + jdbcUrl);
         assertTrue(Files.isRegularFile(BASE_DIR.toAbsolutePath().resolve(DATABASE + ".mv.db")),
                 () -> "no database file of the run in " + BASE_DIR.toAbsolutePath());
         EXTENSION.stop();

@@ -1,0 +1,62 @@
+# Builds and verifies the whole reactor on GitHub Actions:
+#   mvn clean verify - the unit tests, the openejb-junit and Weld integration tests of every library,
+#   the bootable (WildFly) runtime build and the AsciiDoc rendering of the documentation module.
+#
+# Notes about this project's build that shape this workflow:
+# - The modules need JDK 21 (maven.compiler.source/target in the root pom).
+# - The build downloads from the network: the WildFly distribution via the wildfly-maven-plugin and, for the
+#   MongoDB library, the mongod binary via de.flapdoodle.embed.mongo into the local flapdoodle cache.
+# - ubuntu-latest ships the OpenSSL 3 libraries (libssl.so.3 / libcrypto.so.3) the published mongod binaries
+#   need, so the MongoDB tests run here instead of being skipped (they skip with a logged reason only on
+#   machines without OpenSSL 3).
+# - The kafka-toxiproxy ITs skip by design (@DisabledIf) when no ToxiProxy server is reachable - that is
+#   expected on GitHub-hosted runners and matches a local build without ToxiProxy.
+name: build
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          # Caches the local Maven repository between runs keyed by the POMs, so the WildFly distribution
+          # and the library dependencies are only downloaded when the build setup actually changed.
+          cache: maven
+
+      - name: Build and verify
+        run: mvn -B -ntp clean verify
+
+      # The failsafe reports (unit + integration tests, incl. the skipped ones with their reason) are the
+      # evidence of what ran on this machine; the server logs of the bootable runtime builds are large but
+      # the only place a failure of a CDI extension shows its cause; the PMD reports carry the source-level
+      # static analysis result of every module (the check fails the build on high/medium violations, so a
+      # green run means the sources are clean under config/pmd-ruleset.xml); the SpotBugs reports carry the
+      # bytecode analysis result (the check fails the build on any finding config/spotbugs-exclude.xml does
+      # not exclude, so a green run means the bytecode is clean under the curated filter).
+      - name: Upload test reports and build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-reports
+          path: |
+            **/target/failsafe-reports/
+            **/target/surefire-reports/
+            **/target/reports/pmd.html
+            **/target/reports/spotbugs.html
+            **/target/server.log
+          if-no-files-found: ignore
+          retention-days: 14

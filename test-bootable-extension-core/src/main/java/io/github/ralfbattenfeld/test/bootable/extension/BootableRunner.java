@@ -17,7 +17,6 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
@@ -26,8 +25,6 @@ import java.util.logging.Logger;
 public class BootableRunner {
 
     private static final Logger _LOGGER = Logger.getAnonymousLogger();
-
-    private Map<String, String> env;
 
     private ServerManager serverManager;
 
@@ -77,13 +74,6 @@ public class BootableRunner {
                 final var commandBuilder = getCommandBuilder(config);
                 _LOGGER.info(String.format("%s server is starting up.", serverType));
                 final var launcher = Launcher.of(commandBuilder).setRedirectErrorStream(true);
-                if (env != null) {
-                    for (Map.Entry<String, String> entry : env.entrySet()) {
-                        if (entry.getKey() != null && entry.getValue() != null) {
-                            launcher.addEnvironmentVariable(entry.getKey(), entry.getValue());
-                        }
-                    }
-                }
                 out.getRedirect().ifPresent(launcher::redirectOutput);
                 final var process = launcher.launch();
                 if (ServerType.DOMAIN.equals(serverType)) {

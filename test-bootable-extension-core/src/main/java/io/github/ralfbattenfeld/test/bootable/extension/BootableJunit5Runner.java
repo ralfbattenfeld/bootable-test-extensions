@@ -16,7 +16,6 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -38,8 +37,6 @@ public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallba
      * running.
      */
     private static final Set<String> _Started = ConcurrentHashMap.newKeySet();
-
-    private Map<String, String> env;
 
     private ServerManager serverManager;
 
@@ -219,13 +216,6 @@ public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallba
                 final var commandBuilder = getCommandBuilder(extension);
                 _LOGGER.info(String.format("%s server is starting up.", serverType));
                 final var launcher = Launcher.of(commandBuilder).setRedirectErrorStream(true);
-                if (env != null) {
-                    for (Map.Entry<String, String> entry : env.entrySet()) {
-                        if (entry.getKey() != null && entry.getValue() != null) {
-                            launcher.addEnvironmentVariable(entry.getKey(), entry.getValue());
-                        }
-                    }
-                }
                 out.getRedirect().ifPresent(launcher::redirectOutput);
                 final var process = launcher.launch();
                 if (serverType == ServerType.DOMAIN) {

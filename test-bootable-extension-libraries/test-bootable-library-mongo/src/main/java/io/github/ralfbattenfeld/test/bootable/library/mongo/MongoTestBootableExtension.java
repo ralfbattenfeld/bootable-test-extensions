@@ -113,7 +113,7 @@ public class MongoTestBootableExtension implements ITestBootableExtension {
      */
     private volatile TransitionWalker.ReachedState<RunningMongodProcess> _running;
 
-    private volatile boolean _started;
+    private final AtomicBoolean _started = new AtomicBoolean();
 
     private volatile int _listenPort;
 
@@ -166,12 +166,12 @@ public class MongoTestBootableExtension implements ITestBootableExtension {
             _listenPort = listenPort;
             _connectionString = "mongodb://" + LISTEN_ADDRESS + ':' + listenPort;
             _running = running;
-            _started = true;
+            _started.set(true);
             write(properties, START_MARKER + " " + getClass().getName() + " startCount=" + startCount
                     + " connectionString=" + connectionString() + " port=" + _listenPort + " version=" + version);
         } catch (RuntimeException ex) {
             _running = null;
-            _started = false;
+            _started.set(false);
             _LOGGER.log(Level.SEVERE, START_MARKER + " " + getClass().getName() + " cannot start mongod on port "
                     + listenPort + " version " + version, ex);
             write(properties, START_MARKER + " " + getClass().getName() + " FAILED port=" + listenPort + ' ' + ex);
@@ -189,7 +189,7 @@ public class MongoTestBootableExtension implements ITestBootableExtension {
         final var running = _running;
         final var properties = _configuration;
         _running = null;
-        _started = false;
+        _started.set(false);
         if (running == null) {
             write(properties, STOP_MARKER + " " + getClass().getName() + " no MongoDB server was running");
             return;
@@ -206,7 +206,7 @@ public class MongoTestBootableExtension implements ITestBootableExtension {
 
     /** {@code true} between {@code start()} and {@code stop()}. */
     public boolean isStarted() {
-        return _started;
+        return _started.get();
     }
 
     /** How often {@link #start(Properties)} was called, including repeated and failed calls. */
@@ -273,8 +273,9 @@ public class MongoTestBootableExtension implements ITestBootableExtension {
         }
         final var path = Path.of(file).toAbsolutePath();
         try {
-            if (path.getParent() != null) {
-                Files.createDirectories(path.getParent());
+            final var parent = path.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
             }
             // The FIRST write of this extension recreates the file, every later one appends: the process that started
             // the server owns the content of the file, so a test never has to delete it. Deleting it from a test JVM

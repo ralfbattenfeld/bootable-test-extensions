@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    SpotBugs exclude filter of this build: the spotbugs-maven-plugin check runs in every module at verify (wired in
+    the root pom), SpotBugs analyzes the compiled bytecode of the main and the test classes, and this filter takes out
+    the findings that are false positives for the deliberate design of this project - each exclusion documents why.
+    Load the same file in the IDE (SpotBugs / FindBugs plugin) to see the violations the build sees.
+
+    The genuine findings of the baseline run were fixed in the code instead of excluded here: the non-atomic increment
+    of a volatile counter (LoggingTestBootableExtension, now an AtomicInteger), the double-call null check on
+    Path.getParent() in the marker-file writers (now a local variable), the never-assigned env fields of the two
+    runners (dead code, removed) and the local Logger references of the Mongo probe (now kept by strong reference).
+-->
+<FindBugsFilter xmlns="https://github.com/spotbugs/filter/3.0.0"
+                xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                xsi:schemaLocation="https://github.com/spotbugs/filter/3.0.0
+                                    https://raw.githubusercontent.com/spotbugs/spotbugs/master/spotbugs/etc/findbugsfilter.xsd">
+
+    <!--
+        EI_EXPOSE_REP / EI_EXPOSE_REP2: "may expose internal representation". The whole API of this framework is the
+        deliberate exposure of internal representation: the library extension beans hand out the live handles and
+        configuration of the server they started (server instances, Properties, listen addresses, the List.copyOf
+        results of getQueues()/getTopics() that SpotBugs cannot know are immutable), and their start/configuration
+        methods store caller-supplied references (Properties, paths) as they are - a test reads exactly these to reach
+        the resource. Defensive copies would either be impossible (live server handles) or would break the contract
+        (a configuration Properties that the caller and the extension must agree on). Both patterns are excluded
+        project-wide for that reason.
+    -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP"/>
+    </Match>
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP2"/>
+    </Match>
+
+    <!--
+        REC_CATCH_EXCEPTION in the two server runners: their startServer() contract is "throws Exception" - the runner
+        is test-harness code that must not decide which exception types matter. The flagged catch blocks log the
+        failure and rethrow it unchanged; narrowing them would change the contract for every test of every library.
+        The exclusion is scoped to the two runner classes, so a broad catch anywhere else is still reported.
+    -->
+    <Match>
+        <Class name="io.github.ralfbattenfeld.test.bootable.extension.BootableRunner"/>
+        <Bug pattern="REC_CATCH_EXCEPTION"/>
+    </Match>
+    <Match>
+        <Class name="io.github.ralfbattenfeld.test.bootable.extension.BootableJunit5Runner"/>
+        <Bug pattern="REC_CATCH_EXCEPTION"/>
+    </Match>
+
+    <!--
+        URF_UNREAD_FIELD on the @WeldSetup field of the Weld ITs: the field is read reflectively by the
+        WeldJunit5Extension of weld-junit-jupiter (it boots the container from the WeldInitiator it finds in the
+        field), which is dataflow invisible to SpotBugs - the same reflective-access pattern that makes the
+        openejb-junit ITs public. Scoped to the field, so an unread field of any other class is still reported.
+    -->
+    <Match>
+        <Class name="~.*\.WeldCdiExtension\w*IT"/>
+        <Field name="weld"/>
+        <Bug pattern="URF_UNREAD_FIELD"/>
+    </Match>
+
+</FindBugsFilter>

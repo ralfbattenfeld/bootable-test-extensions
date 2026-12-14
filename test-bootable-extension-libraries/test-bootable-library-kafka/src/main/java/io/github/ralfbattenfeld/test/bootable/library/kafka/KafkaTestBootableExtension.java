@@ -224,7 +224,7 @@ public class KafkaTestBootableExtension implements ITestBootableExtension {
     /** The metrics registry of the running node, closed with it. */
     private volatile Metrics _metrics;
 
-    private volatile boolean _started;
+    private final AtomicBoolean _started = new AtomicBoolean();
 
     private volatile InetAddress _listenAddress;
 
@@ -337,7 +337,7 @@ public class KafkaTestBootableExtension implements ITestBootableExtension {
             // With port 0 configured, this is the port the operating system gave the listener; Kafka corrects the
             // advertised endpoint of the listener to it, so clients are told the same number.
             _listenPort = broker.boundPort(new ListenerName(LISTENER_NAME));
-            _started = true;
+            _started.set(true);
             final var partitions = createTopics(topics);
             write(properties,
                     START_MARKER + " " + getClass().getName() + " startCount=" + startCount + " bootstrapServers="
@@ -351,7 +351,7 @@ public class KafkaTestBootableExtension implements ITestBootableExtension {
             _broker = null;
             _controller = null;
             _metrics = null;
-            _started = false;
+            _started.set(false);
             shutdown(broker, controller, metrics, _nodeId);
             _LOGGER.log(Level.SEVERE, START_MARKER + " " + getClass().getName() + " cannot start on port " + port, ex);
             write(properties, START_MARKER + " " + getClass().getName() + " FAILED port=" + port + ' ' + ex);
@@ -374,7 +374,7 @@ public class KafkaTestBootableExtension implements ITestBootableExtension {
         _broker = null;
         _controller = null;
         _metrics = null;
-        _started = false;
+        _started.set(false);
         if (broker == null) {
             write(properties, STOP_MARKER + " " + getClass().getName() + " no Kafka broker was running");
             return;
@@ -476,7 +476,7 @@ public class KafkaTestBootableExtension implements ITestBootableExtension {
 
     /** {@code true} between {@code start()} and {@code stop()}. */
     public boolean isStarted() {
-        return _started;
+        return _started.get();
     }
 
     /** How often {@link #start(Properties)} was called, including repeated and failed calls. */
@@ -774,8 +774,9 @@ public class KafkaTestBootableExtension implements ITestBootableExtension {
         }
         final var path = Path.of(file).toAbsolutePath();
         try {
-            if (path.getParent() != null) {
-                Files.createDirectories(path.getParent());
+            final var parent = path.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
             }
             // The FIRST write of this extension recreates the file, every later one appends: the process that started
             // the broker owns the content of the file, so a test never has to delete it. Deleting it from a test JVM

@@ -192,8 +192,10 @@ class KafkaTestBootableExtensionTest {
                         EXTENSION.getMetadataDir().resolve(KafkaTestBootableExtension.META_PROPERTIES_FILE)),
                 () -> "the metadata of the cluster is gone with the shutdown: " + EXTENSION.getMetadataDir());
         try (final var logs = Files.list(EXTENSION.getLogsDir())) {
-            assertTrue(logs.anyMatch(log -> log.getFileName().toString().startsWith(TOPIC + '-')),
-                    () -> "no partition directory of the produced records in " + EXTENSION.getLogsDir());
+            assertTrue(logs.anyMatch(log -> {
+                final var fileName = log.getFileName();
+                return fileName != null && fileName.toString().startsWith(TOPIC + '-');
+            }), () -> "no partition directory of the produced records in " + EXTENSION.getLogsDir());
         }
         EXTENSION.stop();
     }

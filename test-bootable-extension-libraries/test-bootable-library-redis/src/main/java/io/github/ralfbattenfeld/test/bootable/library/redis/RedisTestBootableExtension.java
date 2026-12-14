@@ -92,7 +92,7 @@ public class RedisTestBootableExtension implements ITestBootableExtension {
      */
     private volatile RedisServer _server;
 
-    private volatile boolean _started;
+    private final AtomicBoolean _started = new AtomicBoolean();
 
     private volatile int _listenPort;
 
@@ -145,12 +145,12 @@ public class RedisTestBootableExtension implements ITestBootableExtension {
             _server = server;
             _listenPort = listenPort;
             _connectionString = "redis://" + LISTEN_ADDRESS + ':' + listenPort;
-            _started = true;
+            _started.set(true);
             write(properties, START_MARKER + " " + getClass().getName() + " startCount=" + startCount
                     + " connectionString=" + connectionString() + " port=" + listenPort);
         } catch (IOException | RuntimeException ex) {
             _server = null;
-            _started = false;
+            _started.set(false);
             _LOGGER.log(Level.SEVERE,
                     START_MARKER + " " + getClass().getName() + " cannot start the Redis server on port " + port, ex);
             write(properties, START_MARKER + " " + getClass().getName() + " FAILED port=" + port + ' ' + ex);
@@ -167,7 +167,7 @@ public class RedisTestBootableExtension implements ITestBootableExtension {
         final var server = _server;
         final var properties = _configuration;
         _server = null;
-        _started = false;
+        _started.set(false);
         if (server == null) {
             write(properties, STOP_MARKER + " " + getClass().getName() + " no Redis server was running");
             return;
@@ -184,7 +184,7 @@ public class RedisTestBootableExtension implements ITestBootableExtension {
 
     /** {@code true} between {@code start()} and {@code stop()}. */
     public boolean isStarted() {
-        return _started;
+        return _started.get();
     }
 
     /** How often {@link #start(Properties)} was called, including repeated and failed calls. */
@@ -238,8 +238,9 @@ public class RedisTestBootableExtension implements ITestBootableExtension {
         }
         final var path = Path.of(file).toAbsolutePath();
         try {
-            if (path.getParent() != null) {
-                Files.createDirectories(path.getParent());
+            final var parent = path.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
             }
             // The FIRST write of this extension recreates the file, every later one appends: the process that started
             // the server owns the content of the file, so a test never has to delete it. Deleting it from a test JVM
