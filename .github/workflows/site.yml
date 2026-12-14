@@ -9,11 +9,15 @@
 # The docs module only renders text, so the build stays fast: it needs no JDK dependencies of the other
 # modules, only the parent POM (which is why -am pulls in the reactor root). JDK 21 matches the rest of the
 # project's CI (maven.compiler.source/target in the root pom).
+#
+# DISABLED for automatic publishing until the project basics are finished: the push trigger below is
+# commented out, so pushes to main/master no longer deploy. A manual run (Actions -> site -> Run workflow)
+# still works in the meantime; re-enable by uncommenting the push trigger once the docs should go public.
 name: site
 
 on:
-  push:
-    branches: [ main, master ]
+  # push:
+  #   branches: [ main, master ]
   workflow_dispatch:
 
 # Holds the deployment permissions the Pages deploy needs; id-token authenticates the deploy-pages action.
