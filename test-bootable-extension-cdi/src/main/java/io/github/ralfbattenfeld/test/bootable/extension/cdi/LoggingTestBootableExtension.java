@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -60,24 +61,24 @@ public class LoggingTestBootableExtension implements ITestBootableExtension {
 
     private static final Logger _LOGGER = Logger.getLogger(LoggingTestBootableExtension.class.getName());
 
-    private volatile boolean _started;
+    private final AtomicBoolean _started = new AtomicBoolean();
 
-    private volatile int _startCount;
+    private final AtomicInteger _startCount = new AtomicInteger();
 
     /** See {@link #write(Properties, String)}: the first marker write of this deployment recreates the marker file. */
     private final AtomicBoolean _markerFileFresh = new AtomicBoolean();
 
     @Override
     public void start(final Properties properties) {
-        _started = true;
-        _startCount++;
-        write(properties, START_MARKER + " " + getClass().getName() + " startCount=" + _startCount);
+        _started.set(true);
+        final var startCount = _startCount.incrementAndGet();
+        write(properties, START_MARKER + " " + getClass().getName() + " startCount=" + startCount);
         write(properties, PROPERTIES_MARKER + " " + PROBE_PROPERTY + "=" + properties.getProperty(PROBE_PROPERTY));
     }
 
     @Override
     public void stop() {
-        _started = false;
+        _started.set(false);
         write(System.getProperties(), STOP_MARKER + " " + getClass().getName());
     }
 
@@ -92,8 +93,9 @@ public class LoggingTestBootableExtension implements ITestBootableExtension {
         final var path = Path.of(file).toAbsolutePath();
         _LOGGER.finest(() -> marker + ": appending to " + path + " (server CWD " + Path.of("").toAbsolutePath() + ")");
         try {
-            if (path.getParent() != null) {
-                Files.createDirectories(path.getParent());
+            final var parent = path.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
             }
             // The FIRST write of this deployment recreates the file, every later one appends: the server that owns the
             // file is the only writer of its content, so a test never has to delete it. Deleting it from the test JVM
@@ -109,11 +111,11 @@ public class LoggingTestBootableExtension implements ITestBootableExtension {
 
     /** {@code true} between {@code start()} and {@code stop()}. */
     public boolean isStarted() {
-        return _started;
+        return _started.get();
     }
 
     /** How often this bean was started. */
     public int getStartCount() {
-        return _startCount;
+        return _startCount.get();
     }
 }

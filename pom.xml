@@ -53,9 +53,20 @@
         <version.asciidoctor-maven-plugin>3.2.0</version.asciidoctor-maven-plugin>
         <!-- Error Prone: the javac plugin of google/error-prone that checks the sources for bug patterns -->
         <version.error-prone>2.53.0</version.error-prone>
+        <!-- PMD: the static analysis that checks the sources for code health and the thread/server lifecycle - what
+             Error Prone (bug patterns) and the formatter (style) do not cover; the ruleset is config/pmd-ruleset.xml -->
+        <version.pmd-maven-plugin>3.28.0</version.pmd-maven-plugin>
         <formatter.configFile>${maven.multiModuleProjectDirectory}/config/eclipse-java-formatter.xml</formatter.configFile>
         <!-- Set to true to leave the sources untouched, e.g. -Dformatter.skip=true -->
         <formatter.skip>false</formatter.skip>
+        <!-- The PMD check honors this built-in property too: -Dpmd.skip=true leaves the static analysis out -->
+        <pmd.skip>false</pmd.skip>
+        <!-- SpotBugs: the static analysis that checks the compiled bytecode of the main and the test classes for bug
+             patterns no source-level tool sees (what PMD covers is the sources, Error Prone the compilation);
+             the exclude filter of the deliberate false positives is config/spotbugs-exclude.xml -->
+        <version.spotbugs-maven-plugin>4.10.5.0</version.spotbugs-maven-plugin>
+        <!-- The SpotBugs check honors this built-in property too: -Dspotbugs.skip=true leaves it out -->
+        <spotbugs.skip>false</spotbugs.skip>
     </properties>
 
     <dependencyManagement>
@@ -433,6 +444,75 @@
                     </executions>
                 </plugin>
                 <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-pmd-plugin</artifactId>
+                    <version>${version.pmd-maven-plugin}</version>
+                    <!--
+                        PMD scans the sources (it carries its own Java parser, so it coexists with Error Prone and
+                        Lombok - it needs no compiled classes). The ruleset is the curated config/pmd-ruleset.xml:
+                        the multithreading category whole (the server/thread lifecycle is the core of this project)
+                        and bestpractices minus the rules that belong to Error Prone, the formatter or a deliberate
+                        convention. The errorprone, codestyle and documentation categories are deliberately left out
+                        - see the comments in the ruleset.
+                        failurePriority 2: only high (1) and medium (2) priority violations fail the build, low (3)
+                        stays visible in the report. linkXref renders target/reports/pmd.html with clickable sources.
+                    -->
+                    <configuration>
+                        <rulesets>
+                            <ruleset>${maven.multiModuleProjectDirectory}/config/pmd-ruleset.xml</ruleset>
+                        </rulesets>
+                        <targetJdk>21</targetJdk>
+                        <!-- the mirrored IT twins and unit tests of the library modules are sources too -->
+                        <includeTests>true</includeTests>
+                        <failOnViolation>true</failOnViolation>
+                        <failurePriority>2</failurePriority>
+                        <printFailingErrors>true</printFailingErrors>
+                        <linkXref>true</linkXref>
+                    </configuration>
+                    <executions>
+                        <execution>
+                            <id>pmd-check</id>
+                            <phase>verify</phase>
+                            <goals>
+                                <goal>check</goal>
+                            </goals>
+                        </execution>
+                    </executions>
+                </plugin>
+                <plugin>
+                    <groupId>com.github.spotbugs</groupId>
+                    <artifactId>spotbugs-maven-plugin</artifactId>
+                    <version>${version.spotbugs-maven-plugin}</version>
+                    <!--
+                        SpotBugs analyzes the compiled bytecode (target/classes and, with includeTests, target/
+                        test-classes), so it runs after the compilation and catches the bug patterns of the dataflow
+                        that PMD - which reads sources - cannot see: the null dereference paths, the exposure of
+                        internal representation, the unread fields. The exclude filter is the curated
+                        config/spotbugs-exclude.xml: the findings that are false positives for the deliberate design
+                        of this project (the accessor API that exposes live server handles, the log-and-rethrow of
+                        the runners, the reflectively-read @WeldSetup fields), each exclusion documented there.
+                        effort Max: the analysis of these small modules is fast, and the deeper dataflow is the
+                        point of a bytecode checker. The reports land in target/spotbugsXml.xml and target/spotbugs.html.
+                    -->
+                    <configuration>
+                        <excludeFilterFile>${maven.multiModuleProjectDirectory}/config/spotbugs-exclude.xml</excludeFilterFile>
+                        <effort>Max</effort>
+                        <!-- the mirrored IT twins, unit tests and the availability probes of the library modules are bytecode too -->
+                        <includeTests>true</includeTests>
+                        <xmlOutput>true</xmlOutput>
+                        <htmlOutput>true</htmlOutput>
+                    </configuration>
+                    <executions>
+                        <execution>
+                            <id>spotbugs-check</id>
+                            <phase>verify</phase>
+                            <goals>
+                                <goal>check</goal>
+                            </goals>
+                        </execution>
+                    </executions>
+                </plugin>
+                <plugin>
                     <groupId>org.asciidoctor</groupId>
                     <artifactId>asciidoctor-maven-plugin</artifactId>
                     <version>${version.asciidoctor-maven-plugin}</version>
@@ -457,6 +537,17 @@
             <plugin>
                 <groupId>net.revelc.code.formatter</groupId>
                 <artifactId>formatter-maven-plugin</artifactId>
+            </plugin>
+            <!-- Runs in every module at verify: mvn verify / CI check the sources with the curated PMD ruleset -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-pmd-plugin</artifactId>
+            </plugin>
+            <!-- Runs in every module at verify: mvn verify / CI check the compiled bytecode with SpotBugs and the
+                 curated exclude filter; the check fails the build on any finding the filter does not exclude -->
+            <plugin>
+                <groupId>com.github.spotbugs</groupId>
+                <artifactId>spotbugs-maven-plugin</artifactId>
             </plugin>
         </plugins>
     </build>

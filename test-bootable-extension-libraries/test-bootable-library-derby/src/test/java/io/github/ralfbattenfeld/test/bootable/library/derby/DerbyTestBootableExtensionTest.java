@@ -125,8 +125,13 @@ class DerbyTestBootableExtensionTest {
         assertFalse(EXTENSION.isStarted(), "stop() did not leave the extension in the stopped state");
         assertThrows(IllegalStateException.class, EXTENSION::connect,
                 "the extension hands out a connection after stop()");
-        assertThrows(SQLException.class, () -> DriverManager.getConnection(jdbcUrl, "app", "app"),
-                () -> "a server is still answering on " + jdbcUrl);
+        // The credentials of the extension itself, not hardcoded ones; closed should the connection ever open -
+        // reaching the end of the lambda means a server is still answering.
+        assertThrows(SQLException.class, () -> {
+            try (var ignored = DriverManager.getConnection(jdbcUrl, EXTENSION.getUser(), EXTENSION.getPassword())) {
+                // no-op: the stopped server is still answering
+            }
+        }, () -> "a server is still answering on " + jdbcUrl);
         assertNull(System.getProperty("derby.system.home"),
                 "stop() did not restore the derby.system.home it had pointed at the databases directory");
         assertTrue(Files.isDirectory(EXTENSION.getDatabaseDir().resolve("log")),

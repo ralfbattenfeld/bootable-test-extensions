@@ -118,7 +118,7 @@ public class ActiveMQTestBootableExtension implements ITestBootableExtension {
     /** The running broker, {@code null} between {@code stop()} and the next {@code start()}. */
     private volatile BrokerService _broker;
 
-    private volatile boolean _started;
+    private final AtomicBoolean _started = new AtomicBoolean();
 
     private volatile InetAddress _listenAddress;
 
@@ -198,7 +198,7 @@ public class ActiveMQTestBootableExtension implements ITestBootableExtension {
             // With port 0 configured, this is the port the operating system gave the connector; the connector's
             // connect uri is corrected to it as part of the bind.
             _listenPort = connector.getServer().getConnectURI().getPort();
-            _started = true;
+            _started.set(true);
             write(properties,
                     START_MARKER + " " + getClass().getName() + " startCount=" + startCount + " brokerUrl="
                             + brokerUrl() + " name=" + _brokerName + " persistent=false queues=" + queues + " topics="
@@ -207,7 +207,7 @@ public class ActiveMQTestBootableExtension implements ITestBootableExtension {
             // BrokerService.start() declares Exception, so this is the honest catch: anything of the broker start-up
             // that failed, and the broker is taken down again before the deployment is told about it.
             _broker = null;
-            _started = false;
+            _started.set(false);
             shutdown(broker);
             _LOGGER.log(Level.SEVERE, START_MARKER + " " + getClass().getName() + " cannot start on port " + port, ex);
             write(properties, START_MARKER + " " + getClass().getName() + " FAILED port=" + port + ' ' + ex);
@@ -225,7 +225,7 @@ public class ActiveMQTestBootableExtension implements ITestBootableExtension {
         final var broker = _broker;
         final var properties = _configuration;
         _broker = null;
-        _started = false;
+        _started.set(false);
         if (broker == null) {
             write(properties, STOP_MARKER + " " + getClass().getName() + " no ActiveMQ broker was running");
             return;
@@ -307,7 +307,7 @@ public class ActiveMQTestBootableExtension implements ITestBootableExtension {
 
     /** {@code true} between {@code start()} and {@code stop()}. */
     public boolean isStarted() {
-        return _started;
+        return _started.get();
     }
 
     /** How often {@link #start(Properties)} was called, including repeated and failed calls. */
@@ -399,8 +399,9 @@ public class ActiveMQTestBootableExtension implements ITestBootableExtension {
         }
         final var path = Path.of(file).toAbsolutePath();
         try {
-            if (path.getParent() != null) {
-                Files.createDirectories(path.getParent());
+            final var parent = path.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
             }
             // The FIRST write of this extension recreates the file, every later one appends: the process that started
             // the broker owns the content of the file, so a test never has to delete it. Deleting it from a test JVM

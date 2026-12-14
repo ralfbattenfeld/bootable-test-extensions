@@ -107,7 +107,7 @@ public class OAuth2TestBootableExtension implements ITestBootableExtension {
     /** The running provider, {@code null} between {@code stop()} and the next {@code start()}. */
     private volatile MockOAuth2Server _server;
 
-    private volatile boolean _started;
+    private final AtomicBoolean _started = new AtomicBoolean();
 
     private volatile String _issuerId = DEFAULT_ISSUER_ID;
 
@@ -171,7 +171,7 @@ public class OAuth2TestBootableExtension implements ITestBootableExtension {
             _tokenUrl = server.tokenEndpointUrl(_issuerId).toString();
             _listenPort = URI.create(_issuerUrl).getPort();
             _server = server;
-            _started = true;
+            _started.set(true);
             write(properties, START_MARKER + " " + getClass().getName() + " startCount=" + startCount + " issuer="
                     + issuerUrl() + " issuerId=" + _issuerId + " port=" + _listenPort + " wellKnown=" + wellKnownUrl());
         } catch (RuntimeException ex) {
@@ -179,7 +179,7 @@ public class OAuth2TestBootableExtension implements ITestBootableExtension {
                 server.shutdown();
             }
             _server = null;
-            _started = false;
+            _started.set(false);
             _LOGGER.log(Level.SEVERE, START_MARKER + " " + getClass().getName() + " cannot listen on port " + port, ex);
             write(properties, START_MARKER + " " + getClass().getName() + " FAILED port=" + port + ' ' + ex);
             throw new IllegalStateException("cannot start the mock OAuth2 server on port " + port, ex);
@@ -195,7 +195,7 @@ public class OAuth2TestBootableExtension implements ITestBootableExtension {
         final var server = _server;
         final var properties = _configuration;
         _server = null;
-        _started = false;
+        _started.set(false);
         if (server == null) {
             write(properties, STOP_MARKER + " " + getClass().getName() + " no OAuth2 server was listening");
             return;
@@ -216,7 +216,7 @@ public class OAuth2TestBootableExtension implements ITestBootableExtension {
 
     /** {@code true} between {@code start()} and {@code stop()}. */
     public boolean isStarted() {
-        return _started;
+        return _started.get();
     }
 
     /** How often {@link #start(Properties)} was called, including repeated and failed calls. */
@@ -291,8 +291,9 @@ public class OAuth2TestBootableExtension implements ITestBootableExtension {
         }
         final var path = Path.of(file).toAbsolutePath();
         try {
-            if (path.getParent() != null) {
-                Files.createDirectories(path.getParent());
+            final var parent = path.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
             }
             // The FIRST write of this extension recreates the file, every later one appends: the process that started
             // the provider owns the content of the file, so a test never has to delete it. Deleting it from a test JVM

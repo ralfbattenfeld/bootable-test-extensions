@@ -147,7 +147,7 @@ public class DerbyTestBootableExtension implements ITestBootableExtension {
     private volatile NetworkServerControl _server;
 
     /** {@code true} between {@link #start(Properties)} and {@link #stop()}. */
-    private volatile boolean _started;
+    private final AtomicBoolean _started = new AtomicBoolean();
 
     /** The address of the endpoint, from {@link #ADDRESS_PROPERTY}. */
     private volatile InetAddress _listenAddress;
@@ -226,7 +226,7 @@ public class DerbyTestBootableExtension implements ITestBootableExtension {
             server.start(logWriter());
             awaitServer(server);
             _server = server;
-            _started = true;
+            _started.set(true);
             // The server opens the database when the first client asks for it, so the first client is this one: the
             // database is created when it does not exist, the fixture of INIT_SQL_PROPERTY is applied, and a broken
             // configuration fails here instead of in the first test of the deployment.
@@ -240,7 +240,7 @@ public class DerbyTestBootableExtension implements ITestBootableExtension {
                 shutdownQuietly(server);
             }
             _server = null;
-            _started = false;
+            _started.set(false);
             restoreSystemHome();
             _LOGGER.log(Level.SEVERE, START_MARKER + " " + getClass().getName() + " cannot listen on port " + port, ex);
             write(properties, START_MARKER + " " + getClass().getName() + " FAILED port=" + port + ' ' + ex);
@@ -258,7 +258,7 @@ public class DerbyTestBootableExtension implements ITestBootableExtension {
         final var server = _server;
         final var properties = _configuration;
         _server = null;
-        _started = false;
+        _started.set(false);
         if (server == null) {
             write(properties, STOP_MARKER + " " + getClass().getName() + " no Derby server was running");
             return;
@@ -287,7 +287,7 @@ public class DerbyTestBootableExtension implements ITestBootableExtension {
 
     /** {@code true} between {@code start()} and {@code stop()}. */
     public boolean isStarted() {
-        return _started;
+        return _started.get();
     }
 
     /** How often {@link #start(Properties)} was called, including repeated and failed calls. */
@@ -509,8 +509,9 @@ public class DerbyTestBootableExtension implements ITestBootableExtension {
         }
         final var path = Path.of(file).toAbsolutePath();
         try {
-            if (path.getParent() != null) {
-                Files.createDirectories(path.getParent());
+            final var parent = path.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
             }
             // The FIRST write of this extension recreates the file, every later one appends: the process that started
             // the server owns the content of the file, so a test never has to delete it. Deleting it from a test JVM

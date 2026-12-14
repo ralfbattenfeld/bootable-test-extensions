@@ -8,6 +8,9 @@ import de.flapdoodle.embed.mongo.transitions.RunningMongodProcess;
 
 import java.io.IOException;
 import java.net.ServerSocket;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -41,7 +44,7 @@ final class MongoAvailability {
      */
     private static final String[] QUIETED_LOGGERS = { "de.flapdoodle.embed", "de.flapdoodle.commons" };
 
-    private static volatile boolean _probed;
+    private static final AtomicBoolean _probed = new AtomicBoolean();
 
     /** The reason mongod is unavailable, {@code null} while available - the probe has not run yet or it succeeded. */
     private static volatile String _unavailableReason;
@@ -61,8 +64,8 @@ final class MongoAvailability {
      * mongod is worth once per JVM.
      */
     static synchronized String unavailableReason() {
-        if (!_probed) {
-            _probed = true;
+        if (!_probed.get()) {
+            _probed.set(true);
             _unavailableReason = probe();
             if (_unavailableReason != null) {
                 _LOGGER.warning(() -> "the MongoDB tests of this module are skipped, the mongod of this machine "
@@ -77,7 +80,7 @@ final class MongoAvailability {
     /** Starts and stops a real mongod, the way the extension does: the answer is the reason it failed, if it failed. */
     private static String probe() {
         final int port = freePort();
-        final var levels = quiesce();
+        final var quiesced = quiesce();
         try {
             final Mongod mongod = Mongod.builder().from(Mongod.instance())
                     .net(Start.to(Net.class).initializedWith(Net.of("127.0.0.1", port, false))).build();
@@ -89,7 +92,7 @@ final class MongoAvailability {
         } catch (RuntimeException ex) {
             return causeChain(ex);
         } finally {
-            unquiesce(levels);
+            unquiesce(quiesced);
         }
     }
 
@@ -113,19 +116,23 @@ final class MongoAvailability {
         return root.getClass().getSimpleName() + ": " + root.getMessage();
     }
 
-    private static Level[] quiesce() {
-        final var levels = new Level[QUIETED_LOGGERS.length];
-        for (var i = 0; i < QUIETED_LOGGERS.length; i++) {
-            final var logger = Logger.getLogger(QUIETED_LOGGERS[i]);
-            levels[i] = logger.getLevel();
-            logger.setLevel(Level.OFF);
-        }
-        return levels;
+    /** A silenced logger and the level it had before the probe; the record is the strong reference that keeps it. */
+    private record Quiesced(Logger logger, Level level) {
     }
 
-    private static void unquiesce(final Level[] levels) {
-        for (var i = 0; i < QUIETED_LOGGERS.length; i++) {
-            Logger.getLogger(QUIETED_LOGGERS[i]).setLevel(levels[i]);
+    private static List<Quiesced> quiesce() {
+        final var quiesced = new ArrayList<Quiesced>(QUIETED_LOGGERS.length);
+        for (final var name : QUIETED_LOGGERS) {
+            final var logger = Logger.getLogger(name);
+            quiesced.add(new Quiesced(logger, logger.getLevel()));
+            logger.setLevel(Level.OFF);
+        }
+        return List.copyOf(quiesced);
+    }
+
+    private static void unquiesce(final List<Quiesced> quiesced) {
+        for (final var each : quiesced) {
+            each.logger().setLevel(each.level());
         }
     }
 }

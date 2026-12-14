@@ -180,12 +180,12 @@ public class KafkaToxiproxyTestBootableExtension implements ITestBootableExtensi
      * {@code true} when {@link #start(Properties)} created the proxy: only a proxy this extension created is deleted
      * again in {@code stop()}, a proxy that already existed on the server belongs to whoever created it.
      */
-    private volatile boolean _createdProxy;
+    private final AtomicBoolean _createdProxy = new AtomicBoolean();
 
     /** The ToxiProxy server process {@link #start(Properties)} started, {@code null} for an external server. */
     private volatile Process _serverProcess;
 
-    private volatile boolean _started;
+    private final AtomicBoolean _started = new AtomicBoolean();
 
     /** The {@code host:port} clients are told to use: the listen endpoint of the proxy. */
     private volatile String _bootstrapServers = "not-started";
@@ -228,7 +228,7 @@ public class KafkaToxiproxyTestBootableExtension implements ITestBootableExtensi
     @Override
     public synchronized void start(final Properties properties) {
         final var startCount = _startCount.incrementAndGet();
-        if (_started && _proxy != null) {
+        if (_started.get() && _proxy != null) {
             write(properties, START_MARKER + " " + getClass().getName() + " startCount=" + startCount
                     + " already running, " + bootstrapServers() + " -> " + _upstream);
             return;
@@ -269,9 +269,9 @@ public class KafkaToxiproxyTestBootableExtension implements ITestBootableExtensi
             _apiUrl = "http://" + host + ':' + port;
             _client = client;
             _proxy = proxy;
-            _createdProxy = created;
+            _createdProxy.set(created);
             _serverProcess = server;
-            _started = true;
+            _started.set(true);
             write(properties,
                     START_MARKER + " " + getClass().getName() + " startCount=" + startCount + " apiUrl=" + _apiUrl
                             + " proxy=" + proxyName + " upstream=" + _upstream + " listen=" + _bootstrapServers
@@ -279,10 +279,10 @@ public class KafkaToxiproxyTestBootableExtension implements ITestBootableExtensi
                             + (server != null));
         } catch (Exception ex) {
             // Undo everything this call put in motion before the deployment is told about it.
-            _started = false;
+            _started.set(false);
             _client = null;
             _proxy = null;
-            _createdProxy = false;
+            _createdProxy.set(false);
             _serverProcess = null;
             _bootstrapServers = "not-started";
             _upstream = "not-started";
@@ -305,14 +305,14 @@ public class KafkaToxiproxyTestBootableExtension implements ITestBootableExtensi
     @Override
     public synchronized void stop() {
         final var proxy = _proxy;
-        final var created = _createdProxy;
+        final var created = _createdProxy.get();
         final var server = _serverProcess;
         final var properties = _configuration;
         _client = null;
         _proxy = null;
-        _createdProxy = false;
+        _createdProxy.set(false);
         _serverProcess = null;
-        _started = false;
+        _started.set(false);
         _bootstrapServers = "not-started";
         _upstream = "not-started";
         _apiUrl = "not-started";
@@ -426,7 +426,7 @@ public class KafkaToxiproxyTestBootableExtension implements ITestBootableExtensi
 
     /** {@code true} between {@code start()} and {@code stop()}. */
     public boolean isStarted() {
-        return _started;
+        return _started.get();
     }
 
     /** How often {@link #start(Properties)} was called, including repeated and failed calls. */
@@ -435,7 +435,7 @@ public class KafkaToxiproxyTestBootableExtension implements ITestBootableExtensi
     }
 
     private void requireStarted() {
-        if (!_started || _client == null || _proxy == null) {
+        if (!_started.get() || _client == null || _proxy == null) {
             throw new IllegalStateException(
                     getClass().getSimpleName() + " has no ToxiProxy chaos proxy running; start() it before using it");
         }
@@ -598,8 +598,9 @@ public class KafkaToxiproxyTestBootableExtension implements ITestBootableExtensi
         }
         final var path = Path.of(file).toAbsolutePath();
         try {
-            if (path.getParent() != null) {
-                Files.createDirectories(path.getParent());
+            final var parent = path.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
             }
             // The FIRST write of this extension recreates the file, every later one appends: the process that started
             // the proxy owns the content of the file, so a test never has to delete it. Deleting it from a test JVM

@@ -135,7 +135,7 @@ public class LdapTestBootableExtension implements ITestBootableExtension {
     /** The running server, {@code null} between {@code stop()} and the next {@code start()}. */
     private volatile InMemoryDirectoryServer _server;
 
-    private volatile boolean _started;
+    private final AtomicBoolean _started = new AtomicBoolean();
 
     private volatile String _baseDn = DEFAULT_BASE_DN;
 
@@ -207,7 +207,7 @@ public class LdapTestBootableExtension implements ITestBootableExtension {
             _listenAddress = server.getListenAddress();
             _listenPort = server.getListenPort();
             _server = server;
-            _started = true;
+            _started.set(true);
             write(properties,
                     START_MARKER + " " + getClass().getName() + " startCount=" + startCount + " url=" + url()
                             + " baseDn=" + _baseDn + " bindDn=" + _bindDn + " baseEntryAdded=" + baseEntry + " entries="
@@ -217,7 +217,7 @@ public class LdapTestBootableExtension implements ITestBootableExtension {
                 server.close();
             }
             _server = null;
-            _started = false;
+            _started.set(false);
             _LOGGER.log(Level.SEVERE, START_MARKER + " " + getClass().getName() + " cannot listen on port " + port, ex);
             write(properties, START_MARKER + " " + getClass().getName() + " FAILED port=" + port + ' ' + ex);
             throw new IllegalStateException("cannot start the in-memory LDAP server on port " + port, ex);
@@ -233,7 +233,7 @@ public class LdapTestBootableExtension implements ITestBootableExtension {
         final var server = _server;
         final var properties = _configuration;
         _server = null;
-        _started = false;
+        _started.set(false);
         if (server == null) {
             write(properties, STOP_MARKER + " " + getClass().getName() + " no LDAP server was listening");
             return;
@@ -264,7 +264,7 @@ public class LdapTestBootableExtension implements ITestBootableExtension {
 
     /** {@code true} between {@code start()} and {@code stop()}. */
     public boolean isStarted() {
-        return _started;
+        return _started.get();
     }
 
     /** How often {@link #start(Properties)} was called, including repeated and failed calls. */
@@ -374,8 +374,9 @@ public class LdapTestBootableExtension implements ITestBootableExtension {
         }
         final var path = Path.of(file).toAbsolutePath();
         try {
-            if (path.getParent() != null) {
-                Files.createDirectories(path.getParent());
+            final var parent = path.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
             }
             // The FIRST write of this extension recreates the file, every later one appends: the process that started
             // the server owns the content of the file, so a test never has to delete it. Deleting it from a test JVM

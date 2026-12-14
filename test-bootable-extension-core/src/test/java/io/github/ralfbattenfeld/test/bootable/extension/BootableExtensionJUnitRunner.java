@@ -8,7 +8,12 @@ import org.junit.jupiter.api.extension.TestInstancePostProcessor;
 /**
  * A simple JUnit 5 extension that can be used as a runner for bootable extension tests. This extension provides setup
  * and cleanup functionality for test execution.
+ * <p>
+ * The System.out writes are the point of the class - it exists to make the extension lifecycle visible on the console
+ * of a test run, and a test observer that routed its lines through a logger would hide exactly that - so the PMD
+ * SystemPrintln rule (config/pmd-ruleset.xml) is suppressed here and nowhere else.
  */
+@SuppressWarnings("PMD.SystemPrintln")
 public class BootableExtensionJUnitRunner implements TestInstancePostProcessor, BeforeEachCallback, AfterEachCallback {
 
     private static final String RUNNER_NAME = "BootableExtensionJUnitRunner";
