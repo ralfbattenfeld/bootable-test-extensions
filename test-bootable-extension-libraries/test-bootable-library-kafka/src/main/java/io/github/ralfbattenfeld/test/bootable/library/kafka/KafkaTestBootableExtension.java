@@ -1,7 +1,5 @@
 package io.github.ralfbattenfeld.test.bootable.library.kafka;
 
-import io.github.ralfbattenfeld.test.bootable.extension.api.ITestBootableExtension;
-import jakarta.enterprise.context.ApplicationScoped;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintStream;
@@ -22,6 +20,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import kafka.server.BrokerServer;
 import kafka.server.ControllerServer;
 import kafka.server.KafkaConfig;
@@ -29,6 +28,7 @@ import kafka.server.KafkaRaftServer;
 import kafka.server.Server;
 import kafka.server.SharedServer;
 import kafka.server.StandardFaultHandlerFactory;
+
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.AdminClientConfig;
 import org.apache.kafka.clients.admin.NewTopic;
@@ -48,6 +48,9 @@ import org.apache.kafka.raft.QuorumConfig;
 import org.apache.kafka.server.ServerSocketFactory;
 import org.apache.kafka.server.common.MetadataVersion;
 import org.slf4j.LoggerFactory;
+
+import io.github.ralfbattenfeld.test.bootable.extension.api.ITestBootableExtension;
+import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * Kafka {@link ITestBootableExtension}: {@code start()} brings up a real Kafka broker in the JVM that carries this
@@ -584,7 +587,6 @@ public class KafkaTestBootableExtension implements ITestBootableExtension {
         settings.setProperty("auto.create.topics.enable", Boolean.toString(Boolean.parseBoolean(
                 properties.getProperty(AUTO_CREATE_PROPERTY, Boolean.toString(DEFAULT_AUTO_CREATE_TOPICS)))));
         // The settings of the configuration that are broker settings: key=value pairs, and a file, in that order.
-        // An empty segment, the empty property splits into, carries no '=' and is skipped below.
         for (final var pair : properties.getProperty(BROKER_CONFIG_PROPERTY, "").split(";")) {
             final var equals = pair.indexOf('=');
             if (equals > 0) {

@@ -51,25 +51,7 @@
             </dependency>
             <dependency>
                 <groupId>${project.groupId}</groupId>
-                <artifactId>test-bootable-library-derby</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>${project.groupId}</groupId>
                 <artifactId>test-bootable-library-kafka</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <!-- The Kafka chaos library: a ToxiProxy in front of the Kafka broker of the deployment, so a test can
-                 cut, slow down or poison the traffic of its producers and consumers on purpose -->
-            <dependency>
-                <groupId>${project.groupId}</groupId>
-                <artifactId>test-bootable-library-kafka-toxiproxy</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <!-- The messaging library: an embedded Apache ActiveMQ broker (JMS queues and topics) of the deployment -->
-            <dependency>
-                <groupId>${project.groupId}</groupId>
-                <artifactId>test-bootable-library-activemq</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
@@ -79,17 +61,7 @@
             </dependency>
             <dependency>
                 <groupId>${project.groupId}</groupId>
-                <artifactId>test-bootable-library-wiremock</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>${project.groupId}</groupId>
-                <artifactId>test-bootable-library-mongo</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>${project.groupId}</groupId>
-                <artifactId>test-bootable-library-redis</artifactId>
+                <artifactId>test-bootable-library-mockwebserver</artifactId>
                 <version>${project.version}</version>
             </dependency>
 
@@ -109,25 +81,6 @@
                 <version>${version.h2}</version>
             </dependency>
 
-            <!-- The database engine the Derby library builds on: a deployment that carries the library runs the
-                 database - engine, DRDA network server and DRDA client driver - in its own JVM, at the version the
-                 library was written against -->
-            <dependency>
-                <groupId>org.apache.derby</groupId>
-                <artifactId>derby</artifactId>
-                <version>${version.derby}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.apache.derby</groupId>
-                <artifactId>derbynet</artifactId>
-                <version>${version.derby}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.apache.derby</groupId>
-                <artifactId>derbyclient</artifactId>
-                <version>${version.derby}</version>
-            </dependency>
-
             <!--
                 The OAuth2 provider the OAuth2 library builds on, at the version the library was written against. A
                 deployment that carries the library runs the provider in its own JVM, so the provider JARs - and the
@@ -142,44 +95,15 @@
             </dependency>
 
             <!--
-                The HTTP stub server the WireMock library builds on, at the version the library was written against.
-                A deployment that carries the library runs the stub server in its own JVM, so the WireMock JAR - and
-                the Jetty server and Jackson it carries - belong to the deployment.
+                The HTTP stub server the MockWebServer library builds on, at the version the library was written
+                against. A deployment that carries the library runs the stub in its own JVM, so the stub JAR and the
+                OkHttp / Okio JARs it is typed with belong to the deployment: they serve the responses and record the
+                requests, in the JVM of the deployment.
             -->
             <dependency>
-                <groupId>org.wiremock</groupId>
-                <artifactId>wiremock</artifactId>
-                <version>${version.wiremock}</version>
-            </dependency>
-
-            <!--
-                The embedded MongoDB server the Mongo library builds on, at the version the library was written
-                against. A deployment that carries the library runs the mongod child process for itself, so the embed
-                JAR belongs to the deployment; the MongoDB driver is an optional dependency of the embed artifact -
-                a deployment that stores data in the embedded server declares it at the version the embed artifact
-                was built against.
-            -->
-            <dependency>
-                <groupId>de.flapdoodle.embed</groupId>
-                <artifactId>de.flapdoodle.embed.mongo</artifactId>
-                <version>${version.flapdoodle-embed-mongo}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.mongodb</groupId>
-                <artifactId>mongodb-driver-sync</artifactId>
-                <version>${version.mongodb-driver}</version>
-            </dependency>
-
-            <!--
-                The embedded Redis server the Redis library builds on, at the version the library was written against.
-                A deployment that carries the library runs the server - the Redis protocol implemented on a
-                ServerSocket of its own JVM - for itself, so the jedis-mock JAR belongs to the deployment; the Jedis
-                client the deployment talks to the store with is a compile dependency of jedis-mock and comes with it.
-            -->
-            <dependency>
-                <groupId>com.github.fppt</groupId>
-                <artifactId>jedis-mock</artifactId>
-                <version>${version.jedis-mock}</version>
+                <groupId>com.squareup.okhttp3</groupId>
+                <artifactId>mockwebserver3</artifactId>
+                <version>${version.mockwebserver}</version>
             </dependency>
 
             <!--
@@ -226,35 +150,6 @@
                 <version>${version.kafka}</version>
             </dependency>
 
-            <!--
-                The ToxiProxy client the Kafka chaos library builds on, at the version the library was written
-                against. A deployment that carries the chaos library drives the proxy through this client - the client
-                of the HTTP API of the ToxiProxy server, the Go binary a test provides with toxiproxy.executable or
-                runs itself; Gson, its transitive, types the JSON of the API.
-            -->
-            <dependency>
-                <groupId>eu.rekawek.toxiproxy</groupId>
-                <artifactId>toxiproxy-java</artifactId>
-                <version>${version.toxiproxy-java}</version>
-            </dependency>
-
-            <!--
-                The broker the ActiveMQ library builds on, at the version the library was written against. A
-                deployment that carries the library runs the broker in its own JVM: activemq-broker is the broker
-                itself, activemq-client is the JMS client a test builds its connections with, and it carries the
-                jakarta.jms API the broker implements.
-            -->
-            <dependency>
-                <groupId>org.apache.activemq</groupId>
-                <artifactId>activemq-broker</artifactId>
-                <version>${version.activemq}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.apache.activemq</groupId>
-                <artifactId>activemq-client</artifactId>
-                <version>${version.activemq}</version>
-            </dependency>
-
             <!-- SLF4J: the API the broker of the Kafka library logs through (the Kafka JARs declare the 1.7 API at
                  runtime scope; the 2.x API is compatible with it). The jdk14 binding is what a test module adds to get
                  the broker's own lines into java.util.logging -->
@@ -275,14 +170,6 @@
                 <groupId>org.apache.tomee</groupId>
                 <artifactId>openejb-junit5</artifactId>
                 <version>${version.openejb-junit5}</version>
-            </dependency>
-
-            <!-- Weld JUnit Jupiter: the Weld SE container of the Weld ITs of the libraries, the second container the
-                 CDI extension is tested against, next to the TomEE composer above -->
-            <dependency>
-                <groupId>org.jboss.weld</groupId>
-                <artifactId>weld-junit-jupiter</artifactId>
-                <version>${version.weld-junit-jupiter}</version>
             </dependency>
 
             <!-- Jakarta EE 11 platform (CDI 4.1, servlet, etc.) -->

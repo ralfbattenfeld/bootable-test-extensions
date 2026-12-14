@@ -1,7 +1,5 @@
 package io.github.ralfbattenfeld.test.bootable.library.h2;
 
-import io.github.ralfbattenfeld.test.bootable.extension.api.ITestBootableExtension;
-import jakarta.enterprise.context.ApplicationScoped;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
@@ -18,7 +16,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import org.h2.tools.Server;
+
+import io.github.ralfbattenfeld.test.bootable.extension.api.ITestBootableExtension;
+import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * Starts and stops a real H2 database for the life time of a test, over the TCP server of H2:
