@@ -424,6 +424,15 @@
                         <compilerArgs>
                             <arg>-XDcompilePolicy=simple</arg>
                             <arg>--should-stop=ifError=FLOW</arg>
+                            <!--
+                                Error Prone aborts the compilation with "Fatal error compiling:
+                                -XDaddTypeAnnotationsToSymbol=true is required by Error Prone on JDK 21" when
+                                this option is missing and the build runs on a JDK <= 21 (the GitHub runner); on
+                                newer JDKs the check passes without it, so the flag only shows up in CI. Passing
+                                it explicitly is safe on every JDK: javac ignores unknown -XD options, and
+                                Error Prone accepts the value 'true' unconditionally.
+                            -->
+                            <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
                             <arg>-Xplugin:ErrorProne</arg>
                         </compilerArgs>
                         <annotationProcessorPaths>
