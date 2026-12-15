@@ -352,6 +352,18 @@
             <plugins>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-clean-plugin</artifactId>
+                    <!--
+                        Pinned explicitly, although clean is bound by the default lifecycle: without a pin the
+                        version depends on the Maven version of the machine, and the GitHub build failed once
+                        because the implicit default (3.2.0) hit a transient Central outage whose "not found"
+                        marker the runner's cached local repository then kept serving. Pinning makes the build
+                        reproducible and immune to a poisoned cache entry of the unpinned version.
+                    -->
+                    <version>3.5.0</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-surefire-plugin</artifactId>
                     <version>3.5.4</version>
                     <configuration>
@@ -412,6 +424,15 @@
                         <compilerArgs>
                             <arg>-XDcompilePolicy=simple</arg>
                             <arg>--should-stop=ifError=FLOW</arg>
+                            <!--
+                                Error Prone aborts the compilation with "Fatal error compiling:
+                                -XDaddTypeAnnotationsToSymbol=true is required by Error Prone on JDK 21" when
+                                this option is missing and the build runs on a JDK <= 21 (the GitHub runner); on
+                                newer JDKs the check passes without it, so the flag only shows up in CI. Passing
+                                it explicitly is safe on every JDK: javac ignores unknown -XD options, and
+                                Error Prone accepts the value 'true' unconditionally.
+                            -->
+                            <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
                             <arg>-Xplugin:ErrorProne</arg>
                         </compilerArgs>
                         <annotationProcessorPaths>

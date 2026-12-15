@@ -38,7 +38,11 @@ jobs:
           cache: maven
 
       - name: Build and verify
-        run: mvn -B -ntp clean verify
+        # -U forces Maven to retry artifacts whose download failed earlier: the cached Maven repository of
+        # setup-java is keyed by the POMs and never invalidated by a flaky run, so a "not found" marker cached
+        # during a transient Central outage would otherwise make every later run fail with the same error
+        # (this is exactly what happened once to maven-clean-plugin, since its version was unpinned).
+        run: mvn -B -ntp -U clean verify
 
       # The failsafe reports (unit + integration tests, incl. the skipped ones with their reason) are the
       # evidence of what ran on this machine; the server logs of the bootable runtime builds are large but
