@@ -54,3 +54,268 @@ The version of the snippet is the version of this build, written into it by the 
 ----
 
 The modules of the extension can be declared in a `<dependency>` without a version afterwards.
+
+== Using a library extension in a test
+
+A library module is a JAR that carries one CDI bean implementing `ITestBootableExtension` of the core module -
+`MockWebServerTestBootableExtension` for the HTTP stub server, `H2TestBootableExtension` for the database, and so on.
+The bean is a bean of the deployment like any other: `TestBootableCdiExtension` of the CDI module observes the
+`AfterDeploymentValidation` event of the container, discovers every bean of the deployment that implements the
+interface and calls `start(Properties)` on each of them; on the shutdown of the container it calls `stop()` on every
+bean that was started, in the reverse of the start order. A test starts nothing itself - the lifecycle of the container
+is the lifecycle of the extension.
+
+The `Properties` that `start()` receives are collected from the JVM system properties of the container JVM: every
+property under the `test.bootable.` prefix arrives with the prefix stripped (`-Dtest.bootable.mockwebserver.port=0`
+becomes the configuration entry `mockwebserver.port`), and a properties file named by the system property
+`test.bootable.config.file` is merged over them. A test therefore configures a library the same way in any container:
+set the system properties before the container boots. In the bootable JAR the server runs in a second JVM, where the
+test configures the stub through JVM arguments and can point `test.bootable.marker.file` at a file the extension writes
+its STARTED and STOPPED markers to; in the two containers below the stub runs in the JVM of the test itself and the
+bean is observable directly.
+
+The two sections below run the same bean - `MockWebServerTestBootableExtension`, the HTTP stub server that serves
+queued responses and records the requests made against it - in the two containers a test can raise without a bootable
+JAR: the TomEE ApplicationComposer of openejb-junit, which boots a full Jakarta EE container in the test JVM, and Weld
+SE, a plain CDI container. This is the pair in which the library modules test the extension themselves, and it is the
+same CDI extension and library bean that run inside the bootable JAR the core module starts - only without WildFly.
+
+=== Dependencies
+
+The versions of the extension modules and of the stub server come from the BOM above; the test classpath both variants
+share is:
+
+[source,xml]
+----
+<!-- the portable extension that starts the beans of the deployment, and the library that carries the stub -->
+<dependency>
+    <groupId>io.github.ralfbattenfeld</groupId>
+    <artifactId>test-bootable-extension-cdi</artifactId>
+    <scope>test</scope>
+</dependency>
+<dependency>
+    <groupId>io.github.ralfbattenfeld</groupId>
+    <artifactId>test-bootable-library-mockwebserver</artifactId>
+    <scope>test</scope>
+</dependency>
+<!-- the types the API of the library is typed with: a queued response, a recorded request -->
+<dependency>
+    <groupId>com.squareup.okhttp3</groupId>
+    <artifactId>mockwebserver3</artifactId>
+    <scope>test</scope>
+</dependency>
+<!-- the @Inject of the test class; its version comes from the Jakarta EE BOM this BOM imports -->
+<dependency>
+    <groupId>jakarta.inject</groupId>
+    <artifactId>jakarta.inject-api</artifactId>
+    <scope>test</scope>
+</dependency>
+----
+
+Each variant below adds the dependency of its container.
+
+=== With openejb-junit (the TomEE ApplicationComposer)
+
+The ApplicationComposer of TomEE boots a Jakarta EE container in the test JVM, composes an application out of the
+classes the test names, and stops the container when the test class is done. Add the composer - its version is managed
+by the BOM:
+
+[source,xml]
+----
+<dependency>
+    <groupId>org.apache.tomee</groupId>
+    <artifactId>openejb-junit5</artifactId>
+    <scope>test</scope>
+</dependency>
+----
+
+The test composes the application out of the bean of the library and registers the portable extension. The composer
+publishes the properties of the `@Configuration` method as the JVM system properties of the container JVM before the
+container boots - exactly where `TestBootableCdiExtension` reads its configuration from:
+
+[source,java]
+----
+package com.example.httpstub;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.Properties;
+
+import org.apache.openejb.junit5.ExtensionMode;
+import org.apache.openejb.junit5.RunWithApplicationComposer;
+import org.apache.openejb.testing.CdiExtensions;
+import org.apache.openejb.testing.Classes;
+import org.apache.openejb.testing.Configuration;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+
+import io.github.ralfbattenfeld.test.bootable.extension.cdi.TestBootableCdiExtension;
+import io.github.ralfbattenfeld.test.bootable.library.mockwebserver.MockWebServerTestBootableExtension;
+import jakarta.inject.Inject;
+import mockwebserver3.MockResponse;
+import okhttp3.Headers;
+
+@RunWithApplicationComposer(mode = ExtensionMode.PER_ALL)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@Classes(cdi = true, value = MockWebServerTestBootableExtension.class)
+@CdiExtensions(TestBootableCdiExtension.class)
+public class HttpStubIT {
+
+    @Inject
+    MockWebServerTestBootableExtension stub;
+
+    @Configuration
+    public Properties configuration() {
+        final var properties = new Properties();
+        // 0: the operating system picks a free port, the stub reports it through baseUrl()
+        properties.setProperty("test.bootable." + MockWebServerTestBootableExtension.PORT_PROPERTY, "0");
+        return properties;
+    }
+
+    @Test
+    void theDeploymentStartedTheStubAndItServesQueuedResponses() throws Exception {
+        assertTrue(stub.isStarted(), "the CDI extension did not start the stub");
+
+        // queue a response, then make the call the deployment under test would make
+        stub.enqueue(new MockResponse(200, Headers.of("Content-Type", "application/json"), "{\"ok\":true}"));
+        final var response = HttpClient.newHttpClient().send(
+                HttpRequest.newBuilder(URI.create(stub.url("/v1/things"))).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+
+        assertEquals(200, response.statusCode());
+        assertEquals("{\"ok\":true}", response.body());
+        // the call itself is recorded by the stub the deployment runs
+        assertEquals("GET", stub.takeRequest().getMethod());
+    }
+}
+----
+
+- `@RunWithApplicationComposer` boots the container in the test JVM (`beforeAll`) and stops it after the class
+  (`afterAll`).
+- `@Classes(cdi = true, value = MockWebServerTestBootableExtension.class)` composes the bean of the library into the
+  application; `cdi = true` marks the archive as a bean archive.
+- `@CdiExtensions(TestBootableCdiExtension.class)` registers the portable extension of the CDI module as an extension
+  of the composed application - the bean does not start itself.
+- `mode = ExtensionMode.PER_ALL` with `@TestInstance(PER_CLASS)`: one container for the whole class, so the stub starts
+  exactly once and a response queued in one test method outlives that method; the per-method default would boot a new
+  container - and with it a new stub - for every test method.
+- `@Inject` hands the test the contextual reference of the `@ApplicationScoped` bean the container manages - the same
+  instance the extension started.
+- The class is `public` and its `@Configuration` method `public`: the composer invokes both reflectively, from its own
+  package.
+
+By the first line of the test the deployment already listens: the CDI extension observed `AfterDeploymentValidation`,
+found the bean and called `start()` with the configuration above. The test queues a response, makes the HTTP call a
+deployment would make, and reads the recorded request back - `takeRequest()` returns the calls the stub received, in
+order. A call that matches no queued response is answered with `UNSTUBBED_STATUS` (404) instead of blocking, so an
+unstubbed call fails the test instead of hanging the build. Name the class `*IT` so that `maven-failsafe-plugin` runs
+it in the `integration-test` phase - the container boot costs about a second.
+
+=== With Weld (weld-junit-jupiter)
+
+The same bean runs in a plain Weld SE container - no Jakarta EE server, no composer - driven by `weld-junit-jupiter`.
+That artifact is not managed by the BOM, so the example pins its version:
+
+[source,xml]
+----
+<dependency>
+    <groupId>org.jboss.weld</groupId>
+    <artifactId>weld-junit-jupiter</artifactId>
+    <version>6.0.0.Final</version>
+    <scope>test</scope>
+</dependency>
+----
+
+Two differences to the composer variant:
+
+- `WeldInitiator` switches automatic discovery off - no classpath scanning, and no pickup of the portable extension
+  through the service loader - so both classes are registered explicitly: the portable extension that starts the stub,
+  and the bean of the library that is the stub.
+- There is no `@Configuration` of a composer: the container boots in the `beforeAll()` of the JUnit extension, which
+  runs after the static initialisation of the test class, so the configuration goes in as JVM system properties in a
+  static initializer.
+
+[source,java]
+----
+package com.example.httpstub;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+
+import org.jboss.weld.junit.jupiter.WeldInitiator;
+import org.jboss.weld.junit.jupiter.WeldJunit5Extension;
+import org.jboss.weld.junit.jupiter.WeldSetup;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.extension.ExtendWith;
+
+import io.github.ralfbattenfeld.test.bootable.extension.cdi.TestBootableCdiExtension;
+import io.github.ralfbattenfeld.test.bootable.library.mockwebserver.MockWebServerTestBootableExtension;
+import jakarta.inject.Inject;
+import mockwebserver3.MockResponse;
+import okhttp3.Headers;
+
+@ExtendWith(WeldJunit5Extension.class)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+public class HttpStubWeldIT {
+
+    static {
+        // The container boots in the beforeAll() of the JUnit extension, which runs after the static
+        // initialisation of this class, so the configuration of the stub belongs into this initializer:
+        // TestBootableCdiExtension reads the JVM system properties when the container validates the
+        // deployment.
+        System.setProperty("test.bootable." + MockWebServerTestBootableExtension.PORT_PROPERTY, "0");
+    }
+
+    // the portable extension that starts the stub, and the bean of the library that is the stub
+    @WeldSetup
+    WeldInitiator weld = WeldInitiator.from(TestBootableCdiExtension.class,
+            MockWebServerTestBootableExtension.class).build();
+
+    @Inject
+    MockWebServerTestBootableExtension stub;
+
+    @Test
+    void theContainerStartedTheStubAndItServesQueuedResponses() throws Exception {
+        assertTrue(stub.isStarted(), "the CDI extension did not start the stub");
+
+        stub.enqueue(new MockResponse(200, Headers.of("Content-Type", "application/json"), "{\"ok\":true}"));
+        final var response = HttpClient.newHttpClient().send(
+                HttpRequest.newBuilder(URI.create(stub.url("/v1/things"))).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+
+        assertEquals(200, response.statusCode());
+        assertEquals("{\"ok\":true}", response.body());
+        assertEquals("GET", stub.takeRequest().getMethod());
+        // when the test class is done, WeldJunit5Extension shuts the container down and the
+        // BeforeShutdown event of the container stops the stub: its port is released again
+    }
+}
+----
+
+When the test class is done, `WeldJunit5Extension` shuts the container down; the `BeforeShutdown` event of the
+container stops the stub and releases its port, exactly as the `Shutdown` event does in the composer variant.
+
+One classpath note: `weld-junit-jupiter` 6.0.0.Final pulls in Weld 7, which needs the CDI 5 API
+(`jakarta.cdi-api` 5.0.0, a dependency of `weld-se-core`). If the test classpath also carries
+`jakarta.platform:jakarta.jakartaee-api` (the CDI 4.1 API), both JARs provide the same `jakarta.enterprise.*` classes
+and the first JAR on the classpath wins - declare `weld-junit-jupiter` before `jakartaee-api`, or Weld fails at start
+with a `NoSuchMethodError`.
+
+=== The other library modules
+
+The other library modules follow the same pattern - a bean a deployment injects and configures with `test.bootable.`
+system properties: `LdapTestBootableExtension` and `ApacheDsTestBootableExtension` (directory servers),
+`H2TestBootableExtension` (a database with a real network server), `KafkaTestBootableExtension` (a KRaft-mode broker)
+and `OAuth2TestBootableExtension` (a mock OAuth2 / OpenID Connect provider). The Javadoc of each bean documents its
+configuration properties and the API a test reads back.
