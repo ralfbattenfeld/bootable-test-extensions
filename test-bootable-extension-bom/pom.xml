@@ -72,6 +72,12 @@
                 <artifactId>test-bootable-library-activemq</artifactId>
                 <version>${project.version}</version>
             </dependency>
+            <!-- The messaging library: an embedded Apache Artemis broker (JMS queues and topics) of the deployment -->
+            <dependency>
+                <groupId>${project.groupId}</groupId>
+                <artifactId>test-bootable-library-artemis</artifactId>
+                <version>${project.version}</version>
+            </dependency>
             <dependency>
                 <groupId>${project.groupId}</groupId>
                 <artifactId>test-bootable-library-oauth2</artifactId>
@@ -253,6 +259,23 @@
                 <groupId>org.apache.activemq</groupId>
                 <artifactId>activemq-client</artifactId>
                 <version>${version.activemq}</version>
+            </dependency>
+
+            <!--
+                The broker the Artemis library builds on, at the version the library was written against. A
+                deployment that carries the library runs the broker in its own JVM: artemis-server is the broker
+                itself (EmbeddedActiveMQ with its Netty acceptors), artemis-jakarta-client is the Jakarta JMS client a
+                test builds its connections with, and it carries the jakarta.jms API the broker implements.
+            -->
+            <dependency>
+                <groupId>org.apache.artemis</groupId>
+                <artifactId>artemis-server</artifactId>
+                <version>${version.artemis}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.artemis</groupId>
+                <artifactId>artemis-jakarta-client</artifactId>
+                <version>${version.artemis}</version>
             </dependency>
 
             <!-- SLF4J: the API the broker of the Kafka library logs through (the Kafka JARs declare the 1.7 API at

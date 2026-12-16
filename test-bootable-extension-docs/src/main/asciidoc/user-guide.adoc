@@ -8,9 +8,9 @@ Ralf Battenfeld
 :icons: font
 
 This guide is for the end user of the bootable test extensions: how to declare a test resource (an LDAP directory, a
-database, a Kafka broker, an ActiveMQ broker, an OAuth2 provider, a WireMock HTTP stub, a MongoDB database, a Redis
-server, or one of your own) as a bean of the deployment under test, and how the CDI extension of a deployment starts
-and stops it together with the server.
+database, a Kafka broker, an ActiveMQ broker, an Artemis broker, an OAuth2 provider, a WireMock HTTP stub, a MongoDB
+database, a Redis server, or one of your own) as a bean of the deployment under test, and how the CDI extension of a
+deployment starts and stops it together with the server.
 
 For the module overview and the BOM, see the link:index.html[main documentation page].
 
@@ -391,6 +391,56 @@ connection from `brokerUrl()` exactly as it would against a broker of its own.
 Every `start()` and `stop()` writes a line to the log and - when the configuration names one - appends it to the
 marker file, the same `test.bootable.marker.file` key as the other libraries:
 `TEST-BOOTABLE-ACTIVEMQ-STARTED` / `TEST-BOOTABLE-ACTIVEMQ-STOPPED`.
+
+=== Artemis broker (JMS)
+
+Artifact: `test-bootable-library-artemis` - an embedded Apache Artemis broker (2.57.x): an `EmbeddedActiveMQ` server
+with a Netty acceptor, in the JVM that carries the library. Like the ActiveMQ library it needs no external process and
+no container, but the endpoint is a JMS one: the deployment talks to it with an `ActiveMQConnectionFactory` of the
+`artemis-jakarta-client` JAR, a `Connection`, producers and consumers - queues and topics included.
+
+The broker is non-persistent: no journal, no data directory - the messages of a test live with the test, and a shut
+down broker takes them with it. The fixture addresses of `artemis.queues` and `artemis.topics` are bound by the broker
+as part of its start-up - `ANYCAST` for the queues, `MULTICAST` for the topics - so the queues and subscriptions
+Artemis creates on first use land on the routing type of the fixture.
+
+[cols="1,3",options="header"]
+|===
+| Property (with the `test.bootable.` prefix) | Meaning
+
+| `artemis.port` | Port of the acceptor; `0` (default) lets the operating system pick one; read the bound port back
+with `getListenPort()`.
+| `artemis.address` | Host of the acceptor and of the reported broker URL; `127.0.0.1` by default.
+| `artemis.name` | Broker name; `test-bootable-artemis` by default.
+| `artemis.queues` | Queue names, separated by `,`, bound by the broker on start.
+| `artemis.topics` | Topic names, separated by `,`, bound by the broker on start.
+|===
+
+Configure it the same way as the other libraries, e.g.
+`@BootableExtension(jvmArgs = "-Dtest.bootable.artemis.queues=orders,shipments")`, and inject the bean of the
+deployment to talk to the broker:
+
+[source,java]
+----
+@Inject
+ArtemisTestBootableExtension artemis;
+
+@Test
+void deploymentSendsToTheQueueOfTheBroker() throws Exception {
+    artemis.send("orders", "order-1");
+    final var message = artemis.receive("orders", 10_000);
+    assertEquals("order-1", message.getText());
+}
+----
+
+The injected bean reports the endpoint a client of the deployment uses - `brokerUrl()` (`tcp://127.0.0.1:<port>`) -
+hands out the JMS side of the broker: `connectionFactory()`, a started `connection()`, and the one-liners `send(queue,
+body)`, `publish(topic, body)` and `receive(queue, timeoutMillis)`. A client of the deployment builds its own
+connection from `brokerUrl()` exactly as it would against a broker of its own.
+
+Every `start()` and `stop()` writes a line to the log and - when the configuration names one - appends it to the
+marker file, the same `test.bootable.marker.file` key as the other libraries:
+`TEST-BOOTABLE-ARTEMIS-STARTED` / `TEST-BOOTABLE-ARTEMIS-STOPPED`.
 
 === OAuth2 / OpenID Connect provider
 
