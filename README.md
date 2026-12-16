@@ -14,6 +14,9 @@ servers running inside the server JVM — no external processes, no Docker, noth
   `@BootableExtensions`) and the runner starts the server in `beforeAll` and stops it in `afterAll`.
 - **Server reuse** — a second test class reuses a still-running server with the same jar, install dir and management
   port; `skipShutdown = true` keeps it alive on purpose.
+- **WildFly CLI as an injectable instance** — a test method declares a `WildFlyCli` parameter and runs the very
+  commands of the `jboss-cli` console (`deploy target/myapp.war`, `:read-attribute(name=server-state)`, `ls
+  /deployment`, ...) against the server the extension started; the session is closed after every test method.
 - **Plain runner without JUnit** — `BootableRunner` + `BootableJarConfig` drive the same bootable JAR from any Java
   code.
 - **Resource extensions inside the deployment** — a CDI portable extension discovers beans implementing
@@ -29,7 +32,7 @@ servers running inside the server JVM — no external processes, no Docker, noth
 
 | Module | Content |
 | --- | --- |
-| `test-bootable-extension-core` | The API a test uses: `@BootableExtension` / `@BootableExtensions`, the JUnit 5 runner and the plain `BootableRunner`. |
+| `test-bootable-extension-core` | The API a test uses: `@BootableExtension` / `@BootableExtensions`, the JUnit 5 runner, the plain `BootableRunner` and `WildFlyCli` — the WildFly CLI as an injectable instance. |
 | `test-bootable-extension-runtime` | The WildFly bootable JAR (Jakarta EE 11 / CDI 4.1) the tests run on, built with the `wildfly-maven-plugin` from the WildFly feature pack. |
 | `test-bootable-extension-cdi` | The portable extension that discovers the `ITestBootableExtension` beans of a deployment and starts / stops them with the server. |
 | `test-bootable-extension-libraries` | Aggregator of the test resource libraries: LDAP, H2, Derby, Kafka, Kafka chaos (ToxiProxy), ActiveMQ, OAuth2, WireMock HTTP stubs, MongoDB, Redis. |
@@ -68,6 +71,22 @@ class MyDeploymentIT {
 
 The runner starts the server before the first test of the class, verifies it through the HTTP management interface
 (default port `9990`) and stops it after the last test.
+
+The runner is also a parameter resolver for the WildFly CLI: a test method declares a `WildFlyCli` parameter and runs
+the very commands of the `jboss-cli` console against the started server:
+
+```java
+@Test
+void deployThroughTheCli(WildFlyCli cli) {
+    // the injected session is connected to the management interface of the server; it is
+    // closed again after the test method
+    assertTrue(cli.execute(":read-attribute(name=server-state)").contains("running"));
+    cli.execute("deploy target/myapp.war");
+}
+```
+
+Outside the injection a test opens its own sessions against any management port - `new WildFlyCli(9990)`, optionally
+with a host and credentials - and closes them itself.
 
 Without JUnit, the same works through the plain runner:
 
