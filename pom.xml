@@ -44,6 +44,8 @@
         <version.toxiproxy-java>2.1.11</version.toxiproxy-java>
         <!-- ActiveMQ: the embedded broker and the JMS client the ActiveMQ library module runs in the JVM of the deployment -->
         <version.activemq>6.4.0</version.activemq>
+        <!-- Artemis: the embedded broker (EmbeddedActiveMQ) and the Jakarta JMS client the Artemis library module runs in the JVM of the deployment -->
+        <version.artemis>2.57.0</version.artemis>
         <!-- SLF4J: the API the Kafka broker logs through, and the jdk14 binding that routes those lines into JUL -->
         <version.slf4j>2.0.20</version.slf4j>
         <version.openejb-junit5>11.0.0-M2</version.openejb-junit5>
@@ -330,6 +332,26 @@
                 <groupId>org.apache.activemq</groupId>
                 <artifactId>activemq-client</artifactId>
                 <version>${version.activemq}</version>
+            </dependency>
+
+            <!--
+                Apache Artemis, the broker the Artemis library module runs in the JVM of the deployment:
+                artemis-server is the broker itself (org.apache.activemq.artemis.core.server.embedded.EmbeddedActiveMQ
+                with its Netty acceptors, the classes the library starts and stops in the JVM of the deployment), and
+                artemis-jakarta-client is the Jakarta JMS client
+                (org.apache.activemq.artemis.jms.client.ActiveMQConnectionFactory) that speaks the core protocol to the
+                broker and carries the jakarta.jms API it implements. No external process, no container: the broker
+                starts in the JVM of the deployment, non-persistent, on an ephemeral port by default.
+            -->
+            <dependency>
+                <groupId>org.apache.artemis</groupId>
+                <artifactId>artemis-server</artifactId>
+                <version>${version.artemis}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.artemis</groupId>
+                <artifactId>artemis-jakarta-client</artifactId>
+                <version>${version.artemis}</version>
             </dependency>
 
             <!--

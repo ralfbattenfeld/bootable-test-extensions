@@ -1,7 +1,7 @@
 # Bootable Test Extensions
 
 JUnit 5 test extensions that start a **WildFly bootable JAR** for a test — in the same JVM as the test — and let a test
-declare the resources it needs (an LDAP directory, a database, a Kafka broker, an ActiveMQ broker, an OAuth2 provider)
+declare the resources it needs (an LDAP directory, a database, a Kafka broker, an ActiveMQ broker, an Artemis broker, an OAuth2 provider)
 as beans of the deployment under test.
 
 The extension provisions and starts the server around your tests, waits until it is running, hands the test a live
@@ -22,8 +22,8 @@ servers running inside the server JVM — no external processes, no Docker, noth
 - **Resource extensions inside the deployment** — a CDI portable extension discovers beans implementing
   `ITestBootableExtension` in the deployment and starts them when the deployment is validated, stops them on shutdown.
 - **Ready-made test resources** — an in-memory LDAP directory (UnboundID), H2 and Apache Derby databases with real
-  network servers, a KRaft-mode Kafka broker, a ToxiProxy for Kafka chaos testing, an embedded ActiveMQ broker (JMS
-  queues and topics), a mock OAuth2 / OpenID Connect provider, a WireMock HTTP stub server, an embedded MongoDB
+  network servers, a KRaft-mode Kafka broker, a ToxiProxy for Kafka chaos testing, embedded ActiveMQ and Artemis brokers
+  (JMS queues and topics), a mock OAuth2 / OpenID Connect provider, a WireMock HTTP stub server, an embedded MongoDB
   database (de.flapdoodle.embed.mongo), and an embedded Redis server (jedis-mock) — each a plain JAR a deployment
   depends on.
 - **BOM** — declare the versions of the extension modules and of the WildFly / Jakarta EE stack once.
@@ -35,7 +35,7 @@ servers running inside the server JVM — no external processes, no Docker, noth
 | `test-bootable-extension-core` | The API a test uses: `@BootableExtension` / `@BootableExtensions`, the JUnit 5 runner, the plain `BootableRunner` and `WildFlyCli` — the WildFly CLI as an injectable instance. |
 | `test-bootable-extension-runtime` | The WildFly bootable JAR (Jakarta EE 11 / CDI 4.1) the tests run on, built with the `wildfly-maven-plugin` from the WildFly feature pack. |
 | `test-bootable-extension-cdi` | The portable extension that discovers the `ITestBootableExtension` beans of a deployment and starts / stops them with the server. |
-| `test-bootable-extension-libraries` | Aggregator of the test resource libraries: LDAP, H2, Derby, Kafka, Kafka chaos (ToxiProxy), ActiveMQ, OAuth2, MockWebServer HTTP stubs, WireMock HTTP stubs, MongoDB, Redis, OpenTelemetry test SDK (an in-memory telemetry pipeline the deployment records its spans into). |
+| `test-bootable-extension-libraries` | Aggregator of the test resource libraries: LDAP, H2, Derby, Kafka, Kafka chaos (ToxiProxy), ActiveMQ, Artemis, OAuth2, MockWebServer HTTP stubs, WireMock HTTP stubs, MongoDB, Redis, OpenTelemetry test SDK (an in-memory telemetry pipeline the deployment records its spans into). |
 | `test-bootable-extension-bom` | Bill of Materials with the versions of the modules and of the stack they are built against. |
 | `test-bootable-extension-docs` | AsciiDoc documentation, rendered to HTML by the `asciidoctor-maven-plugin`. |
 
@@ -119,6 +119,7 @@ on shutdown. Configure it through system properties, e.g.
 | `test-bootable-library-kafka` | Kafka broker (KRaft, no ZooKeeper) | broker and client properties, marker file |
 | `test-bootable-library-kafka-toxiproxy` | ToxiProxy in front of the Kafka broker (chaos testing) | `toxiproxy.host`, `toxiproxy.port`, `toxiproxy.executable`, `toxiproxy.upstream`, marker file |
 | `test-bootable-library-activemq` | Embedded ActiveMQ broker (JMS queues and topics) | `activemq.port`, `activemq.address`, `activemq.name`, `activemq.queues`, `activemq.topics`, marker file |
+| `test-bootable-library-artemis` | Embedded Apache Artemis broker (JMS queues and topics) | `artemis.port`, `artemis.address`, `artemis.name`, `artemis.queues`, `artemis.topics`, marker file |
 | `test-bootable-library-oauth2` | Mock OAuth2 / OIDC provider (Jetty + Nimbus JOSE + JWT) | issuer configuration, marker file |
 | `test-bootable-library-wiremock` | WireMock HTTP stub server (Jetty) | `wiremock.port`, marker file |
 | `test-bootable-library-mongo` | Embedded MongoDB database (de.flapdoodle.embed.mongo) | `mongo.port`, `mongo.version`, marker file |
@@ -186,6 +187,7 @@ mvn -pl test-bootable-extension-docs package
 │   ├── test-bootable-library-kafka/ # Kafka broker (KRaft)
 │   ├── test-bootable-library-kafka-toxiproxy/ # ToxiProxy in front of the broker (chaos testing)
 │   ├── test-bootable-library-activemq/ # embedded ActiveMQ broker (JMS queues and topics)
+│   ├── test-bootable-library-artemis/ # embedded Apache Artemis broker (JMS queues and topics)
 │   ├── test-bootable-library-oauth2/# mock OAuth2 / OIDC provider
 │   ├── test-bootable-library-wiremock/# WireMock HTTP stub server
 │   ├── test-bootable-library-mongo/ # embedded MongoDB database (de.flapdoodle.embed.mongo)
