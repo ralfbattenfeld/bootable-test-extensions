@@ -35,7 +35,7 @@ servers running inside the server JVM — no external processes, no Docker, noth
 | `test-bootable-extension-core` | The API a test uses: `@BootableExtension` / `@BootableExtensions`, the JUnit 5 runner, the plain `BootableRunner` and `WildFlyCli` — the WildFly CLI as an injectable instance. |
 | `test-bootable-extension-runtime` | The WildFly bootable JAR (Jakarta EE 11 / CDI 4.1) the tests run on, built with the `wildfly-maven-plugin` from the WildFly feature pack. |
 | `test-bootable-extension-cdi` | The portable extension that discovers the `ITestBootableExtension` beans of a deployment and starts / stops them with the server. |
-| `test-bootable-extension-libraries` | Aggregator of the test resource libraries: LDAP, H2, Derby, Kafka, Kafka chaos (ToxiProxy), ActiveMQ, OAuth2, WireMock HTTP stubs, MongoDB, Redis. |
+| `test-bootable-extension-libraries` | Aggregator of the test resource libraries: LDAP, H2, Derby, Kafka, Kafka chaos (ToxiProxy), ActiveMQ, OAuth2, MockWebServer HTTP stubs, WireMock HTTP stubs, MongoDB, Redis, OpenTelemetry test SDK (an in-memory telemetry pipeline the deployment records its spans into). |
 | `test-bootable-extension-bom` | Bill of Materials with the versions of the modules and of the stack they are built against. |
 | `test-bootable-extension-docs` | AsciiDoc documentation, rendered to HTML by the `asciidoctor-maven-plugin`. |
 

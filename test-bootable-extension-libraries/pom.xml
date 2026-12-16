@@ -28,6 +28,7 @@
         <module>test-bootable-library-oauth2</module>
         <module>test-bootable-library-mockwebserver</module>
         <module>test-bootable-library-wiremock</module>
+        <module>test-bootable-library-opentelemetry</module>
         <module>test-bootable-library-mongo</module>
         <module>test-bootable-library-redis</module>
     </modules>
