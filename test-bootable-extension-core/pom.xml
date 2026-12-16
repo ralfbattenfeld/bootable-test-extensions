@@ -204,14 +204,14 @@
                 <artifactId>wildfly-cli</artifactId>
                 <version>${version.org.wildfly.core}</version>
                 <exclusions>
+                    <!-- annotation processor only, never needed at runtime -->
                     <exclusion>
                         <groupId>org.jboss.logging</groupId>
                         <artifactId>jboss-logging-processor</artifactId>
                     </exclusion>
-                    <exclusion>
-                        <groupId>org.jboss.logmanager</groupId>
-                        <artifactId>jboss-logmanager</artifactId>
-                    </exclusion>
+                    <!-- jboss-logmanager stays IN: the CLI's EmbeddedControllerHandlerRegistrar loads
+                         org.jboss.logmanager.LogContextSelector when the context is created, so excluding the
+                         logging provider breaks every WildFlyCli session with NoClassDefFoundError -->
                 </exclusions>
             </dependency>
 
@@ -333,6 +333,15 @@
         <dependency>
             <groupId>org.wildfly.core</groupId>
             <artifactId>wildfly-controller-client</artifactId>
+        </dependency>
+        <!--
+            The embedded WildFly CLI (the library behind the jboss-cli script): CommandContext, which WildFlyCli wraps
+            into the session a test injects or builds itself. The version is managed above together with the other
+            wildfly-core artifacts; the exclusions keep the logging provider of the CLI out of the test classpath.
+        -->
+        <dependency>
+            <groupId>org.wildfly.core</groupId>
+            <artifactId>wildfly-cli</artifactId>
         </dependency>
         <dependency>
             <groupId>org.wildfly.launcher</groupId>

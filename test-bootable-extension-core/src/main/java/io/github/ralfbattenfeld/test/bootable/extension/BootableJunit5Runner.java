@@ -16,6 +16,9 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -23,7 +26,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallback, AfterAllCallback, AfterEachCallback,
-        TestInstancePreConstructCallback, TestInstancePreDestroyCallback {
+        TestInstancePreConstructCallback, TestInstancePreDestroyCallback, ParameterResolver {
 
     private static final Logger _LOGGER = Logger.getAnonymousLogger();
 
@@ -39,6 +42,13 @@ public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallba
     private static final Set<String> _Started = ConcurrentHashMap.newKeySet();
 
     private ServerManager serverManager;
+
+    /**
+     * The {@link WildFlyCli} sessions this runner has injected into the test methods of this class, one per method
+     * invocation, closed by {@link #afterEach(ExtensionContext)} - and, as a safety net, by the shutdown callbacks. A
+     * test keeps the reference only for the duration of its method; the next method gets a fresh session.
+     */
+    private final List<WildFlyCli> _resolvedClis = new ArrayList<>();
 
     static {
         // One-line records by default, but keep a format the caller already set
@@ -110,6 +120,7 @@ public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallba
     @Override
     public void afterEach(ExtensionContext context) throws Exception {
         _LOGGER.info("afterEach");
+        closeResolvedClis();
     }
 
     /**
@@ -123,6 +134,7 @@ public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallba
     @Override
     public void afterAll(ExtensionContext context) throws Exception {
         _LOGGER.info("afterAll");
+        closeResolvedClis();
         shutdownServers(context, BootableExtension.TestLifeCycle.BeforeAll);
     }
 
@@ -140,7 +152,69 @@ public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallba
     @Override
     public void preDestroyTestInstance(ExtensionContext context) throws Exception {
         _LOGGER.info("preDestroyTestInstance");
+        closeResolvedClis();
         shutdownServers(context, BootableExtension.TestLifeCycle.AfterAll);
+    }
+
+    /**
+     * Closes and forgets the {@link WildFlyCli} sessions injected into the test methods of this class. afterEach runs
+     * after every method (passed or failed), so a session never outlives the method that received it; the calls from
+     * afterAll and preDestroyTestInstance only sweep what a lifecycle without afterEach could have left behind.
+     */
+    private void closeResolvedClis() {
+        for (final var cli : _resolvedClis) {
+            cli.close();
+        }
+        _resolvedClis.clear();
+    }
+
+    /**
+     * Resolves the {@link WildFlyCli} parameters of the test methods: an instance connected to the management interface
+     * of the one server the test class describes with {@code @BootableExtension(s)}. Which server that is is decided by
+     * the annotation, not by the test: a class describing more than one server (more than one distinct management port)
+     * cannot be resolved and fails with a message that says so - such a test opens its own sessions with
+     * {@code new WildFlyCli(host, port)} instead.
+     */
+    @Override
+    public boolean supportsParameter(ParameterContext parameterContext, ExtensionContext context) {
+        return WildFlyCli.class.equals(parameterContext.getParameter().getType());
+    }
+
+    @Override
+    public WildFlyCli resolveParameter(ParameterContext parameterContext, ExtensionContext context)
+            throws WildFlyCliException {
+        final var ports = managementPortsOfTest(context);
+        if (ports.size() != 1) {
+            throw new IllegalStateException(String.format(
+                    "A WildFlyCli parameter can only be injected when the test class describes exactly one server "
+                            + "(one distinct @BootableExtension managementPort), but it describes %d: %s. "
+                            + "Open the sessions of a multi-server test with new WildFlyCli(host, port) instead.",
+                    ports.size(), ports));
+        }
+        final var cli = new WildFlyCli("localhost", ports.iterator().next());
+        _resolvedClis.add(cli);
+        return cli;
+    }
+
+    /**
+     * The distinct management ports the test class describes: the {@code @BootableExtensions} entries plus the bare
+     * {@code @BootableExtension} annotations, the same sources the start-up and the shutdown read.
+     */
+    private static Set<Integer> managementPortsOfTest(ExtensionContext context) {
+        final var ports = new LinkedHashSet<Integer>();
+        final var testClassOptional = context.getTestClass();
+        if (testClassOptional.isEmpty()) {
+            return ports;
+        }
+        for (final var extensions : testClassOptional.get().getAnnotationsByType(BootableExtensions.class)) {
+            for (final var bootableExtension : extensions.value()) {
+                ports.add(bootableExtension.managementPort());
+            }
+        }
+        for (final var bootableExtension : testClassOptional.get().getAnnotationsByType(BootableExtension.class)) {
+            ports.add(bootableExtension.managementPort());
+        }
+        return ports;
     }
 
     /**

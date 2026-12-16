@@ -25,8 +25,13 @@
         <version.derby>10.17.1.0</version.derby>
         <version.kafka>4.4.0</version.kafka>
         <version.mock-oauth2-server>7.0.2</version.mock-oauth2-server>
+        <!-- MockWebServer 3: the in-process HTTP stub server the mockwebserver library module starts -->
+        <version.mockwebserver>5.5.1</version.mockwebserver>
         <!-- WireMock: the HTTP stub server the wiremock library module starts in the JVM of the deployment -->
         <version.wiremock>3.10.0</version.wiremock>
+        <!-- OpenTelemetry: the testing SDK (the in-memory telemetry pipeline) the opentelemetry library module runs
+             for the deployment; it carries the OpenTelemetry API and SDK at the same version transitively -->
+        <version.opentelemetry>1.69.0</version.opentelemetry>
         <!-- Flapdoodle EmbedMongo: the embedded MongoDB server (a mongod child process, downloaded on first start)
              the mongo library module runs for the deployment, and the MongoDB driver its optional client side is
              typed with - the version the embed artifact itself was built against -->
@@ -167,6 +172,30 @@
                 <groupId>no.nav.security</groupId>
                 <artifactId>mock-oauth2-server</artifactId>
                 <version>${version.mock-oauth2-server}</version>
+            </dependency>
+
+            <!--
+                MockWebServer 3: the in-process HTTP stub server of the mockwebserver library module. OkHttp and Okio
+                are compile-scope dependencies of that artifact, so a deployment that carries the library needs them
+                too; they are managed here at the version the server was written against.
+            -->
+            <dependency>
+                <groupId>com.squareup.okhttp3</groupId>
+                <artifactId>mockwebserver3</artifactId>
+                <version>${version.mockwebserver}</version>
+            </dependency>
+
+            <!--
+                OpenTelemetry testing SDK: the in-memory telemetry pipeline of the opentelemetry library module - an
+                SdkTracerProvider exporting into an InMemorySpanExporter, plus the in-memory exporters of metrics and
+                logs and the AssertJ assertions of the recorded telemetry. Its compile dependencies opentelemetry-api
+                and opentelemetry-sdk (which carries sdk-trace, sdk-logs and sdk-metrics) come in transitively, at the
+                same version: the pipeline and the spans a deployment records are typed with those classes.
+            -->
+            <dependency>
+                <groupId>io.opentelemetry</groupId>
+                <artifactId>opentelemetry-sdk-testing</artifactId>
+                <version>${version.opentelemetry}</version>
             </dependency>
 
             <!--

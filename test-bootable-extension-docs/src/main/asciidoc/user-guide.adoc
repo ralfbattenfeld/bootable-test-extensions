@@ -10,7 +10,8 @@ Ralf Battenfeld
 This guide is for the end user of the bootable test extensions: how to declare a test resource (an LDAP directory, a
 database, a Kafka broker, an ActiveMQ broker, an OAuth2 provider, a WireMock HTTP stub, a MongoDB database, a Redis
 server, or one of your own) as a bean of the deployment under test, and how the CDI extension of a deployment starts
-and stops it together with the server.
+and stops it together with the server. It also covers how a test drives the started server itself - through the
+WildFly CLI as a programmatic, injectable instance.
 
 For the module overview and the BOM, see the link:index.html[main documentation page].
 
@@ -127,6 +128,8 @@ Key attributes of `@BootableExtension`:
 | Attribute | Meaning
 
 | `bootableJar` | Path to the bootable JAR the runner starts (required in practice).
+| `deployment` | A deployment (e.g. a WAR) the server deploys while it boots; becomes the `--deployment=` argument of
+the bootable JAR.
 | `installDir` | Directory the runner unpacks the JAR into; the server instance lives here.
 | `managementPort` | Port of the HTTP management interface the runner polls; `9990` by default, matches the runtime module.
 | `portOffset` | Offset added to the ports of the server.
@@ -147,6 +150,93 @@ Several annotations can be stacked with `@BootableExtensions` (plural) when a cl
 Two test classes that declare the same `bootableJar`, `installDir` and `managementPort` share one server: the second
 class reuses the still-running server instead of starting a new one. Set `skipShutdown = true` on the first class to
 keep the server alive on purpose, and let the last class shut it down normally.
+
+== Driving the started server with the WildFly CLI
+
+The extension hands the test the WildFly CLI (`jboss-cli`) as a programmatic instance: `WildFlyCli` of the
+`test-bootable-extension-core` module wraps the embedded CLI client - the library behind the `jboss-cli` script - in a
+session connected to the management interface of a running server. The commands are the very same the CLI console
+accepts, so everything the WildFly documentation shows for the CLI works from a test the same way:
+`deploy target/myapp.war`, `:read-attribute(name=server-state)`, `ls /deployment`, batch mode with `embed-server` /
+`batch` / `run-batch`, and so on.
+
+=== The CLI as an injected instance
+
+The JUnit 5 runner is a parameter resolver for `WildFlyCli`: a test method of a class annotated with
+`@BootableExtension(s)` simply declares a `WildFlyCli` parameter and receives a session connected to the server the
+class started:
+
+[source,java]
+----
+import io.github.ralfbattenfeld.test.bootable.extension.BootableExtension;
+import io.github.ralfbattenfeld.test.bootable.extension.WildFlyCli;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@BootableExtension(
+        bootableJar = "target/test-bootable-extension-runtime-bootable.jar",
+        managementPort = 9990,
+        startupTimeout = 90)
+class DeploymentIT {
+
+    @Test
+    void deployThroughTheCli(WildFlyCli cli) {
+        assertTrue(cli.execute(":read-attribute(name=server-state)").contains("running"));
+        cli.execute("deploy target/myapp.war");
+    }
+}
+----
+
+The session does not outlive the test method that received it: the runner closes it again after every test method
+(passed or failed), and the next method gets a fresh one. A test keeps the reference only for the duration of its
+method.
+
+Which server the parameter resolves to is decided by the annotation, not by the test: it works when the class
+describes exactly one server (one distinct `managementPort`). A class that describes more than one server fails the
+injection with a message that says so - such a test opens its own sessions instead, as below.
+
+=== The CLI API
+
+`execute(String)` runs one CLI command line - exactly what one would type into the `jboss-cli` console - against the
+connected server and returns everything the command printed as a `String`:
+
+[source,java]
+----
+final var output = cli.execute("ls /deployment");          // "test-bootable-extension-runtime-1.0.0-SNAPSHOT.jar ..."
+final var state = cli.execute(":read-attribute(name=server-state result)");
+----
+
+* *State carries over between calls*, like the CLI console does: a session keeps its node (`cd /deployment`), its
+batch (`batch` ... `run-batch`) and its variables between the calls.
+* *Nothing leaks into the test log*: the output is captured and returned, never printed.
+* *A failing command throws a `WildFlyCliException`* - the one exception type a test ever sees from the CLI - with the
+output produced so far in the message.
+* *Interactive commands fail instead of blocking*: a command that would ask something (a `y/n` prompt) throws, because
+the session runs with error-on-interact.
+* *The embedded context stays reachable* through `context()` for everything the `WildFlyCli` API does not cover: raw
+operations (`buildRequest`, `execute`), batch managers, variables, ...
+
+=== Opening your own CLI sessions
+
+Outside the injection - or against a server of a multi-server test class - a test builds its own sessions against any
+management port and closes them itself; `WildFlyCli` is `AutoCloseable`:
+
+[source,java]
+----
+// against the management interface of localhost
+try (final var cli = new WildFlyCli(9990)) {
+    cli.execute(":read-attribute(name=server-state)");
+}
+
+// against a remote host, with credentials the way --connect --user=... --password=... does
+try (final var cli = new WildFlyCli("wildfly.acme.org", 9990, "admin", "secret".toCharArray())) {
+    cli.execute("deploy target/myapp.war");
+}
+----
+
+NOTE: Deploying at start-up needs no CLI at all: `@BootableExtension(deployment = "target/myapp.war")` passes the WAR
+to the bootable JAR as its `--deployment=` argument, so the server deploys it while it boots.
 
 == Configuring the test resources
 
@@ -597,6 +687,11 @@ lists the extensions in start order, and a failing `start()` is logged with the 
 `-Dtest.bootable.marker.file=target/lifecycle.txt` and read that file from the test - it survives the server.
 * *Ports collide.* Leave the library port properties unset (or `0`) and read the actual port from the injected bean
 instead of fixing ports in the configuration.
+* *A `WildFlyCli` parameter cannot be injected.* The injection only works when the test class describes exactly one
+server (one distinct `managementPort`); a multi-server class opens its own sessions with `new WildFlyCli(host, port)`
+instead.
+* *A CLI command fails.* The `WildFlyCliException` message carries the output the command produced before it failed;
+check that the node the command runs on matches - a session keeps its node between calls, like the CLI console.
 * *Parallel builds clash.* Everything the resources bind is either picked by the operating system (`0`) or lives in
 the per-build `installDir`; a fixed `managementPort` or a fixed library port is the usual cause of two builds
 interfering.
