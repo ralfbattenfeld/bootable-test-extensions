@@ -23,9 +23,21 @@
         <!-- The WildFly quickstart remote-helloworld-mdb: a servlet that sends JMS messages, MDBs that consume
              them, on a bootable JAR against the embedded Artemis broker the test starts in its own JVM -->
         <module>test-bootable-example-helloworld-mdb</module>
+        <!-- The WildFly quickstart messaging-clustering-singleton: a servlet that sends JMS messages, MDBs that
+             consume them - the topic one as a clustered singleton through its delivery group - on a bootable JAR
+             against the embedded Artemis broker the test starts in its own JVM -->
+        <module>test-bootable-example-messaging-clustering-singleton</module>
         <!-- The WildFly quickstart opentelemetry-tracing: a traced Jakarta REST application on a bootable JAR
              whose opentelemetry subsystem ships the spans to an in-process OTLP collector the test starts in
              its own JVM -->
         <module>test-bootable-example-opentelemetry-tracing</module>
+        <!-- The WildFly quickstart jaxrs-client: a Jakarta REST contact resource on TWO bootable servers that one
+             test class bootstraps from the same bootable JAR - the second one on a port offset - and drives the
+             contact round trips against both -->
+        <module>test-bootable-example-jaxrs-client</module>
+        <!-- The WildFly quickstart ha-singleton-deployment: a @Startup @Singleton enterprise bean whose timer
+             runs as a cluster-wide singleton service, on a bootable JAR whose singleton subsystem elects the
+             provider of the deployment -->
+        <module>test-bootable-example-ha-singleton-deployment</module>
     </modules>
 </project>

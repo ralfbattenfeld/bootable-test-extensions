@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-example-jaxrs-client</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>jaxrs-client</artifactId>
+    <packaging>war</packaging>
+
+    <name>Quickstart jaxrs-client (application)</name>
+    <description>The application of the WildFly quickstart jaxrs-client, sources unchanged: a Jakarta REST
+        application that stores contacts in an in-memory repository behind /rest/contacts. The integration test of
+        the harness module deploys this WAR onto two bootable servers and drives the contact round trips against
+        both.</description>
+
+    <build>
+        <!-- The context root of the WAR - and thus the URL the integration test calls - follows the name of
+             the quickstart: /jaxrs-client, without the version suffix of the default name -->
+        <finalName>jaxrs-client</finalName>
+
+        <plugins>
+            <!--
+                The quickstart is a JAX-RS application without a web.xml - the war plugin of the quickstart's own
+                parent tolerates the missing descriptor; this build says it explicitly.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <configuration>
+                    <failOnMissingWebXml>false</failOnMissingWebXml>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <dependencies>
+        <!-- The dependency list of the quickstart, all provided by the server (the versions come from the
+             wildfly-ee-with-tools BOM import of the aggregator): the Jakarta APIs the sources compile against;
+             the server provides all three at runtime - the Jakarta EE platform as the deployment's EE API -->
+        <dependency>
+            <groupId>jakarta.annotation</groupId>
+            <artifactId>jakarta.annotation-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.enterprise</groupId>
+            <artifactId>jakarta.enterprise.cdi-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.ws.rs</groupId>
+            <artifactId>jakarta.ws.rs-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+</project>

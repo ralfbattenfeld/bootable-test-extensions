@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-examples</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>test-bootable-example-messaging-clustering-singleton</artifactId>
+    <packaging>pom</packaging>
+
+    <name>Example: messaging-clustering-singleton quickstart (bootable JAR harness)</name>
+    <description>
+        The WildFly quickstart messaging-clustering-singleton as an integration test: the application module keeps the
+        quickstart sources (with the minimal SpotBugs adjustments of the helloworld example) and produces the WAR the
+        test deploys, the harness module provisions a WildFly
+        server with the galleon layers the quickstart needs, packages it into a bootable JAR and runs the integration
+        test against it. The quickstart's manual state - a live server configured by install-standalone.cli with the
+        clustered-singleton delivery group - is reproduced by the test: the embedded Artemis broker of
+        test-bootable-library-artemis runs in the JVM of the test, the delivery group and the connection factory of
+        the quickstart are replayed through the WildFly CLI and the quickstart WAR deploys onto the running server.
+    </description>
+
+    <modules>
+        <module>messaging-clustering-singleton</module>
+        <module>messaging-clustering-singleton-harness</module>
+    </modules>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- The Jakarta EE 11 platform APIs the quickstart WAR compiles against, all provided by the server:
+                 the versions of jakarta.jms-api, jakarta.ejb-api, jakarta.servlet-api, jakarta.annotation-api
+                 and jakarta.enterprise.cdi-api come from this BOM -->
+            <dependency>
+                <groupId>jakarta.platform</groupId>
+                <artifactId>jakarta.jakartaee-bom</artifactId>
+                <version>${jakartaee.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+</project>

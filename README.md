@@ -8,6 +8,14 @@ The extension provisions and starts the server around your tests, waits until it
 Jakarta EE 11 environment to work against, and shuts the server down again afterwards. The test resources are real
 servers running inside the server JVM — no external processes, no Docker, nothing to install.
 
+If you want to run this testing approach in **your own project**: the docs module carries a
+[Getting Started](test-bootable-extension-docs/src/main/asciidoc/getting-started.adoc) guide — the ten-minute path
+from a Maven project to the first test on a bootable JAR.
+
+If you are an AI coding agent working in this repository: the root `AGENTS.md` documents the recipe for adding a new
+example module under `test-bootable-examples/`, and `test-bootable-examples/template/` holds the skeleton template the
+recipe starts from.
+
 ## Features
 
 - **Bootable JAR lifecycle as a JUnit 5 extension** — annotate a test class with `@BootableExtension` (or several with
@@ -37,7 +45,7 @@ servers running inside the server JVM — no external processes, no Docker, noth
 | `test-bootable-extension-cdi` | The portable extension that discovers the `ITestBootableExtension` beans of a deployment and starts / stops them with the server. |
 | `test-bootable-extension-libraries` | Aggregator of the test resource libraries: LDAP, H2, Derby, Kafka, Kafka chaos (ToxiProxy), ActiveMQ, Artemis, OAuth2, MockWebServer HTTP stubs, WireMock HTTP stubs, MongoDB, Redis, OpenTelemetry test SDK (an in-memory telemetry pipeline the deployment records its spans into). |
 | `test-bootable-extension-bom` | Bill of Materials with the versions of the modules and of the stack they are built against. |
-| `test-bootable-examples` | Aggregator of the examples: `test-bootable-example-helloworld-mdb` (the WildFly quickstart `remote-helloworld-mdb` — a servlet that sends JMS messages, MDBs that consume them — runs as an integration test on a bootable JAR, against the embedded Artemis broker the test starts in its own JVM, no Docker broker, no manual CLI step) and `test-bootable-example-opentelemetry-tracing` (the WildFly quickstart `opentelemetry-tracing` — a Jakarta REST application whose endpoints are traced, the server's instrumentation and an injected `Tracer` — runs as an integration test on a bootable JAR whose opentelemetry subsystem ships the spans to an in-process OTLP collector the test starts in its own JVM, no Docker collector, no manual CLI step). |
+| `test-bootable-examples` | Aggregator of the examples: `test-bootable-example-helloworld-mdb` (the WildFly quickstart `remote-helloworld-mdb` — a servlet that sends JMS messages, MDBs that consume them — runs as an integration test on a bootable JAR, against the embedded Artemis broker the test starts in its own JVM, no Docker broker, no manual CLI step), `test-bootable-example-messaging-clustering-singleton` (the WildFly quickstart `messaging-clustering-singleton` — a servlet that sends JMS messages, MDBs that consume them, the topic one as a clustered singleton through the delivery group of its jboss-ejb3.xml — runs as an integration test on a bootable JAR, against the embedded Artemis broker the test starts in its own JVM, no manual CLI step), `test-bootable-example-opentelemetry-tracing` (the WildFly quickstart `opentelemetry-tracing` — a Jakarta REST application whose endpoints are traced, the server's instrumentation and an injected `Tracer` — runs as an integration test on a bootable JAR whose opentelemetry subsystem ships the spans to an in-process OTLP collector the test starts in its own JVM, no Docker collector, no manual CLI step), `test-bootable-example-jaxrs-client` (the WildFly quickstart `jaxrs-client` — a Jakarta REST contact resource — runs as an integration test on TWO bootable servers that one test class bootstraps from the same bootable JAR, the second one on a port offset, and drives the contact round trips against both, including the independence of their in-memory repositories) and `test-bootable-example-ha-singleton-deployment` (the WildFly quickstart `ha-singleton-deployment` — a `@Startup @Singleton` enterprise bean whose timer runs as a cluster-wide singleton service — runs as an integration test on a bootable JAR whose singleton subsystem elects the provider of the deployment). |
 | `test-bootable-extension-docs` | AsciiDoc documentation, rendered to HTML by the `asciidoctor-maven-plugin`. |
 
 ## Requirements

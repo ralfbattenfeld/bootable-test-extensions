@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-example-messaging-clustering-singleton</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>messaging-clustering-singleton</artifactId>
+    <packaging>war</packaging>
+
+    <name>Quickstart messaging-clustering-singleton (WildFly quickstart application)</name>
+    <description>
+        The WildFly quickstart application of messaging-clustering-singleton: a servlet that sends five messages to a
+        JMS queue and to a JMS topic (HelloWorldMDBServletClient) and two message-driven beans that consume them
+        (HelloWorldQueueMDB, HelloWorldTopicMDB), where the topic MDB is annotated as a clustered singleton through
+        the delivery group of its jboss-ejb3.xml. The sources are the ones of the quickstart, with the same minimal
+        adjustments the helloworld example made for the SpotBugs check of the build (transient injected fields, no
+        redundant null check); the WAR is built with the final name the integration test of the harness module deploys.
+    </description>
+
+    <properties>
+        <!--
+            The integration test of the harness module deploys target/messaging-clustering-singleton.war: the WAR
+            keeps the name of the quickstart instead of the name of this module.
+        -->
+        <finalName>messaging-clustering-singleton</finalName>
+    </properties>
+
+    <build>
+        <!-- The context root of the WAR - and thus the URL the integration test calls - follows the name of
+             the quickstart: /messaging-clustering-singleton, without the version suffix of the default name -->
+        <finalName>${finalName}</finalName>
+    </build>
+
+    <dependencies>
+        <!-- The Jakarta EE 11 APIs of the quickstart, all provided by the server (the versions come from the
+             jakartaee-bom import of the root POM): the same dependency list as the pom of the quickstart -->
+        <dependency>
+            <groupId>jakarta.ejb</groupId>
+            <artifactId>jakarta.ejb-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.enterprise</groupId>
+            <artifactId>jakarta.enterprise.cdi-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.jms</groupId>
+            <artifactId>jakarta.jms-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.annotation</groupId>
+            <artifactId>jakarta.annotation-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+</project>
