@@ -8,6 +8,14 @@ The extension provisions and starts the server around your tests, waits until it
 Jakarta EE 11 environment to work against, and shuts the server down again afterwards. The test resources are real
 servers running inside the server JVM — no external processes, no Docker, nothing to install.
 
+If you want to run this testing approach in **your own project**: the docs module carries a
+[Getting Started](test-bootable-extension-docs/src/main/asciidoc/getting-started.adoc) guide — the ten-minute path
+from a Maven project to the first test on a bootable JAR.
+
+If you are an AI coding agent working in this repository: the root `AGENTS.md` documents the recipe for adding a new
+example module under `test-bootable-examples/`, and `test-bootable-examples/template/` holds the skeleton template the
+recipe starts from.
+
 ## Features
 
 - **Bootable JAR lifecycle as a JUnit 5 extension** — annotate a test class with `@BootableExtension` (or several with

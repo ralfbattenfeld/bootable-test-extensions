@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    The module aggregator of a new example: test-bootable-examples/test-bootable-example-@name@/pom.xml.
+    Tokens: @name@ = the quickstart name in kebab-case, @summary@ = one sentence on what the quickstart does.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-examples</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>test-bootable-example-@name@</artifactId>
+    <packaging>pom</packaging>
+
+    <name>Test Bootable Example @Name@</name>
+    <description>Example of the bootable test extension: the WildFly quickstart @name@ - @summary@ - runs as an
+        integration test on a bootable WildFly server. See the README.md of this module.</description>
+
+    <modules>
+        <!-- The quickstart application: the sources of the quickstart, unchanged -->
+        <module>@name@</module>
+        <!-- The harness: the bootable JAR (a WildFly server provisioned with the layers the quickstart needs)
+             and the integration test that runs the quickstart on it -->
+        <module>@name@-harness</module>
+    </modules>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- The Jakarta EE platform APIs the quickstart compiles against, all provided by the server: keep
+                 this import when the quickstart carries Jakarta EE API dependencies (ejb-api, annotation-api,
+                 ...); the versions come from this BOM. Drop it when the quickstart compiles against nothing. -->
+            <dependency>
+                <groupId>jakarta.platform</groupId>
+                <artifactId>jakarta.jakartaee-bom</artifactId>
+                <version>${jakartaee.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+</project>
