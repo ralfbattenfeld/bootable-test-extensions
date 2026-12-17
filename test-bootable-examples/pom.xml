@@ -35,5 +35,9 @@
              test class bootstraps from the same bootable JAR - the second one on a port offset - and drives the
              contact round trips against both -->
         <module>test-bootable-example-jaxrs-client</module>
+        <!-- The WildFly quickstart ha-singleton-deployment: a @Startup @Singleton enterprise bean whose timer
+             runs as a cluster-wide singleton service, on a bootable JAR whose singleton subsystem elects the
+             provider of the deployment -->
+        <module>test-bootable-example-ha-singleton-deployment</module>
     </modules>
 </project>

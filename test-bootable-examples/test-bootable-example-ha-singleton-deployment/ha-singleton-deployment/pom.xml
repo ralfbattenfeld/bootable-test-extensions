@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-example-ha-singleton-deployment</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>ha-singleton-deployment</artifactId>
+    <packaging>war</packaging>
+
+    <name>Quickstart ha-singleton-deployment (application)</name>
+    <description>The application of the WildFly quickstart ha-singleton-deployment, sources unchanged: a
+        @Startup @Singleton enterprise bean registers a timer whose service the singleton subsystem elects as a
+        cluster-wide singleton. The integration test of the harness module deploys this WAR onto the bootable
+        server and asserts that the singleton's timer really runs.</description>
+
+    <build>
+        <!-- The context root of the WAR - and thus the URL the integration test calls - follows the name of
+             the quickstart: /ha-singleton-deployment, without the version suffix of the default name -->
+        <finalName>ha-singleton-deployment</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <configuration>
+                    <!-- The quickstart carries no web.xml - the WAR is a static index.html plus the
+                         singleton-deployment descriptor - so the WAR builds without one -->
+                    <failOnMissingWebXml>false</failOnMissingWebXml>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <dependencies>
+        <!-- The Jakarta EE APIs of the quickstart, both provided by the server (the versions come from the
+             jakartaee-bom import of the aggregator): the same dependency list as the pom of the quickstart -->
+        <dependency>
+            <groupId>jakarta.ejb</groupId>
+            <artifactId>jakarta.ejb-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.annotation</groupId>
+            <artifactId>jakarta.annotation-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+</project>
