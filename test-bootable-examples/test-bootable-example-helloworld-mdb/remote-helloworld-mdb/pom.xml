@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-example-helloworld-mdb</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>remote-helloworld-mdb</artifactId>
+    <packaging>war</packaging>
+
+    <name>Quickstart remote-helloworld-mdb (application)</name>
+    <description>The application of the WildFly quickstart remote-helloworld-mdb, sources unchanged: a servlet
+        sends five messages to a JMS queue or a topic, and the message-driven beans of the quickstart consume
+        them and log the result. The integration test of the harness module deploys this WAR onto the bootable
+        server and asserts the round trips; the broker the messages travel through is the embedded Artemis
+        broker the bootable JAR starts with its server.</description>
+
+    <build>
+        <!-- The context root of the WAR - and thus the URL the integration test calls - follows the name of
+             the quickstart: /remote-helloworld-mdb, without the version suffix of the default name -->
+        <finalName>remote-helloworld-mdb</finalName>
+    </build>
+
+    <dependencies>
+        <!-- The Jakarta EE 11 APIs of the quickstart, all provided by the server (the versions come from the
+             jakartaee-bom import of the aggregator): the same dependency list as the pom of the quickstart -->
+        <dependency>
+            <groupId>jakarta.ejb</groupId>
+            <artifactId>jakarta.ejb-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.enterprise</groupId>
+            <artifactId>jakarta.enterprise.cdi-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.jms</groupId>
+            <artifactId>jakarta.jms-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.annotation</groupId>
+            <artifactId>jakarta.annotation-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+</project>

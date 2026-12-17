@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-example-helloworld-mdb</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>remote-helloworld-mdb-harness</artifactId>
+    <packaging>war</packaging>
+
+    <name>Quickstart remote-helloworld-mdb (bootable JAR harness and integration test)</name>
+    <description>The harness of the example: a WildFly server provisioned with the layers the quickstart needs -
+        CDI, web, management, EJB, the messaging-activemq subsystem and the remote-activemq connector. The embedded
+        Artemis broker does not run in this server's deployment - the deployment classloader cannot load the
+        sun.misc.Unsafe that jctools, the queue library of the broker, needs - but in the JVM of the integration
+        test, which starts it on port 61616, replays the remote-broker CLI configuration of the quickstart, deploys
+        the quickstart WAR through the WildFly CLI and asserts the queue and the topic round trips, including the
+        consumption of the messages by the message-driven beans.</description>
+
+    <properties>
+        <version.wildfly-maven-plugin>6.2.0.Final</version.wildfly-maven-plugin>
+        <bootable.jar.name>${project.artifactId}-bootable.jar</bootable.jar.name>
+    </properties>
+
+    <dependencies>
+        <!--
+            The Artemis library, on the test classpath only: the integration test starts the embedded broker of this
+            library in the JVM of the test itself (HelloWorldMdbRemoteBrokerIT), not in the deployment of the
+            bootable server. It cannot run in the deployment - the broker's internal queues are jctools queues and
+            jctools needs sun.misc.Unsafe, which the WildFly deployment classloader cannot load. The library brings
+            the Artemis broker and client that the broker and the quickstart's resource adapter talk to as
+            compile-scoped transitive dependencies.
+        -->
+        <dependency>
+            <groupId>io.github.ralfbattenfeld</groupId>
+            <artifactId>test-bootable-library-artemis</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!--
+            The SLF4J binding of the embedded broker, on the test classpath: the Artemis JARs log through slf4j-api
+            (which the library brings in), but a binding is what publishes those lines somewhere - without one the
+            broker's log is a no-op and its failures are silent. slf4j-jdk14 routes them into java.util.logging,
+            which the JVM of the test (and with it the log of this integration test) shows. The version is managed
+            in the root POM.
+        -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-jdk14</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!--
+            The quickstart WAR is NOT a dependency of this module: a war-typed dependency would be assembled
+            into this WAR as an overlay, and the quickstart application must stay a separate deployment that
+            the test deploys onto the running server. The aggregator builds the application module before
+            this one (module order), so target/remote-helloworld-mdb.war exists by the time this module's
+            integration test deploys it through the CLI.
+        -->
+
+        <!--
+            The extension API and the runner that start the bootable JAR around the integration test, and the
+            @Inject of the test class; the versions of junit-jupiter come from the root POM.
+        -->
+        <dependency>
+            <groupId>io.github.ralfbattenfeld</groupId>
+            <artifactId>test-bootable-extension-core</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!--
+                Packages the harness deployment (the CDI extension and the Artemis library) together with a
+                provisioned WildFly server into an executable bootable JAR:
+                target/remote-helloworld-mdb-harness-bootable.jar
+                The management layer exposes the HTTP management interface on 9990, which matches the
+                managementPort of the @BootableExtension of the test. Run with: mvn package
+            -->
+            <plugin>
+                <groupId>org.wildfly.plugins</groupId>
+                <artifactId>wildfly-maven-plugin</artifactId>
+                <version>${version.wildfly-maven-plugin}</version>
+                <configuration>
+                    <feature-packs>
+                        <feature-pack>
+                            <location>org.wildfly:wildfly-galleon-pack:${version.wildfly}</location>
+                        </feature-pack>
+                    </feature-packs>
+                    <layers>
+                        <!-- the CDI container: the embedded deployment of the harness carries no CDI bean of its
+                             own any more - the broker runs in the JVM of the test - but the layer keeps the
+                             container available for the deployments of the server -->
+                        <enabled>cdi</enabled>
+                        <!-- EE core + web stack (ee subsystem, naming, undertow/servlet): the servlet container
+                             of the quickstart WAR the test deploys -->
+                        <enabled>web-server</enabled>
+                        <enabled>deployment-scanner</enabled>
+                        <!-- provides the HTTP management interface on 9990; without it the server has no
+                             management endpoint and the extension cannot do its graceful :shutdown -->
+                        <enabled>management</enabled>
+                        <!-- the EJB 4.2 container: the message-driven beans of the quickstart WAR -->
+                        <enabled>ejb</enabled>
+                        <!-- the messaging-activemq subsystem: the @JMSDestinationDefinitions processing of the
+                             quickstart WAR and the resource adapters. The layer provisions the subsystem only -
+                             the internal broker of the full standalone.xml (server=default and its connectors
+                             and factories) is not part of any layer, so the server starts without one, which is
+                             the state the quickstart's configure-remote-broker.cli reaches by removing it -->
+                        <enabled>messaging-activemq</enabled>
+                        <!-- the remote Artemis connector: the outbound socket binding messaging-activemq
+                             (localhost:61616, the port the test pins the embedded broker to) and the
+                             remote-connector=artemis the resource adapters of the replay use -->
+                        <enabled>remote-activemq</enabled>
+                    </layers>
+                    <!-- re-provision on every run; otherwise a stale target/server is reused -->
+                    <overwrite-provisioned-server>true</overwrite-provisioned-server>
+                    <bootable-jar>true</bootable-jar>
+                    <bootable-jar-name>${bootable.jar.name}</bootable-jar-name>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>build-bootable-jar</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>package</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!--
+                The bootable JAR is produced in the package phase, so the test that starts it runs as an
+                integration test (integration-test phase), not in the default test phase.
+                Run with: mvn clean verify
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

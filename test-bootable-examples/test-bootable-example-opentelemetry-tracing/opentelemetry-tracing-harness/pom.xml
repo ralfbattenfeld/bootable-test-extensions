@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-example-opentelemetry-tracing</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>opentelemetry-tracing-harness</artifactId>
+    <packaging>war</packaging>
+
+    <name>Quickstart opentelemetry-tracing (bootable JAR harness and integration test)</name>
+    <description>The harness of the example: a WildFly server provisioned with the layers the quickstart needs -
+        CDI, Jakarta REST, management, the deployment scanner and the opentelemetry subsystem. The quickstart's
+        configure-opentelemetry.cli is baked into the bootable JAR by the wildfly-maven-plugin in the package phase
+        - the same packaging-scripts mechanism the quickstart itself uses - so the OTLP exporter of the subsystem
+        sends the spans of the quickstart to localhost:4317. The collector on 4317 is the Docker container the
+        quickstart documentation requires, replaced by an in-process gRPC server the integration test starts in its
+        own JVM; the test deploys the quickstart WAR through the WildFly CLI and asserts that the spans of both
+        endpoints - the automatically traced one and the two explicitly recorded ones - reach the collector.</description>
+
+    <properties>
+        <version.wildfly-maven-plugin>6.2.0.Final</version.wildfly-maven-plugin>
+        <bootable.jar.name>${project.artifactId}-bootable.jar</bootable.jar.name>
+        <!--
+            gRPC and the OpenTelemetry OTLP protocol: the in-process collector of the integration test is a gRPC
+            server speaking the OTLP trace/metrics/logs protocol, the same wire protocol the OTLP exporters of the
+            opentelemetry subsystem speak to the Docker collector of the quickstart. opentelemetry-proto carries
+            the generated stubs of the services and, transitively, the protobuf runtime; grpc-netty-shaded is the
+            gRPC server the collector runs on; grpc-stub is what the generated service base classes extend. The
+            versions are test-scope only and stay in this module.
+        -->
+        <version.grpc>1.70.0</version.grpc>
+        <version.opentelemetry-proto>1.5.0-alpha</version.opentelemetry-proto>
+    </properties>
+
+    <dependencies>
+        <!--
+            The extension API and the runner that start the bootable JAR around the integration test, and the
+            @Inject of the test class; the versions of junit-jupiter come from the root POM.
+        -->
+        <dependency>
+            <groupId>io.github.ralfbattenfeld</groupId>
+            <artifactId>test-bootable-extension-core</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!--
+            The in-process OTLP collector of the integration test: the OTLP protocol stubs (with the protobuf
+            runtime) and the gRPC server that receives the exports of the opentelemetry subsystem. Test scope only
+            - the collector stands in for the Docker collector of the quickstart, nothing of it reaches the server.
+        -->
+        <dependency>
+            <groupId>io.opentelemetry.proto</groupId>
+            <artifactId>opentelemetry-proto</artifactId>
+            <version>${version.opentelemetry-proto}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-netty-shaded</artifactId>
+            <version>${version.grpc}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-stub</artifactId>
+            <version>${version.grpc}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!--
+                The two descriptor-supplier interfaces the stubs of opentelemetry-proto implement
+                (io.grpc.protobuf.ProtoFileDescriptorSupplier / ProtoServiceDescriptorSupplier) live in this
+                artifact, not in grpc-api or grpc-stub.
+            -->
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-protobuf</artifactId>
+            <version>${version.grpc}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!--
+                Packages the harness deployment (an empty WAR - the quickstart is a separate deployment the
+                integration test deploys) together with a provisioned WildFly server into an executable
+                bootable JAR:
+                target/opentelemetry-tracing-harness-bootable.jar
+                The management layer exposes the HTTP management interface on 9990, which matches the
+                managementPort of the @BootableExtension of the test. Run with: mvn package
+            -->
+            <plugin>
+                <groupId>org.wildfly.plugins</groupId>
+                <artifactId>wildfly-maven-plugin</artifactId>
+                <version>${version.wildfly-maven-plugin}</version>
+                <configuration>
+                    <feature-packs>
+                        <feature-pack>
+                            <location>org.wildfly:wildfly-galleon-pack:${version.wildfly}</location>
+                        </feature-pack>
+                    </feature-packs>
+                    <layers>
+                        <!-- the CDI container: the @RequestScoped beans of the quickstart WAR -->
+                        <enabled>cdi</enabled>
+                        <!-- the Jakarta REST stack (jaxrs-core, servlet, undertow): the RESTEasy server the
+                             JAX-RS application of the quickstart runs on -->
+                        <enabled>jaxrs</enabled>
+                        <enabled>deployment-scanner</enabled>
+                        <!-- provides the HTTP management interface on 9990; without it the server has no
+                             management endpoint and the extension cannot do its graceful :shutdown -->
+                        <enabled>management</enabled>
+                        <!-- the opentelemetry subsystem: the Tracer the quickstart injects, the instrumentation
+                             of the JAX-RS endpoints and the OTLP exporter that sends the spans to the collector
+                             of the configured endpoint - the packaging script below configures it for the
+                             in-process collector the integration test starts in its own JVM -->
+                        <enabled>opentelemetry</enabled>
+                    </layers>
+                    <!-- re-provision on every run; otherwise a stale target/server is reused -->
+                    <overwrite-provisioned-server>true</overwrite-provisioned-server>
+                    <bootable-jar>true</bootable-jar>
+                    <bootable-jar-name>${bootable.jar.name}</bootable-jar-name>
+                    <!--
+                        The same packaging-scripts mechanism the quickstart itself uses: the script configures the
+                        provisioned server in the package phase, so the bootable JAR carries the opentelemetry
+                        configuration - the endpoint of the OTLP exporter (localhost:4317, the port the script
+                        hardcodes and the in-process collector of the test listens on), the otlp exporter, the
+                        always-on sampler - from the first startup on. The endpoint attribute is not hot-updatable
+                        on a running server, which is why the configuration belongs into the package phase and
+                        not into a CLI session of the test.
+                    -->
+                    <packaging-scripts>
+                        <packaging-script>
+                            <scripts>
+                                <script>${basedir}/configure-opentelemetry.cli</script>
+                            </scripts>
+                        </packaging-script>
+                    </packaging-scripts>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>build-bootable-jar</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>package</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!--
+                The bootable JAR is produced in the package phase, so the test that starts it runs as an
+                integration test (integration-test phase), not in the default test phase.
+                Run with: mvn clean verify
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

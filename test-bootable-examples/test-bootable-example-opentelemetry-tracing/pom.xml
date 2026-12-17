@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-examples</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>test-bootable-example-opentelemetry-tracing</artifactId>
+    <packaging>pom</packaging>
+
+    <name>Test Bootable Example OpenTelemetry Tracing</name>
+    <description>Example of the bootable test extension: the WildFly quickstart opentelemetry-tracing - a Jakarta
+        REST application whose endpoints are traced, the explicit ones with an injected io.opentelemetry.api.trace.
+        Tracer - runs as an integration test on a bootable WildFly server whose opentelemetry subsystem exports the
+        spans over OTLP to an in-process collector the test starts in its own JVM, in place of the Docker collector
+        the quickstart documentation requires. See the README.md of this module.</description>
+
+    <modules>
+        <!-- The quickstart application: the WAR of the quickstart, sources unchanged -->
+        <module>opentelemetry-tracing</module>
+        <!-- The harness: the bootable JAR (a WildFly server provisioned with the opentelemetry subsystem) and the
+             integration test that runs the quickstart on it against the in-process OTLP collector -->
+        <module>opentelemetry-tracing-harness</module>
+    </modules>
+
+    <dependencyManagement>
+        <dependencies>
+            <!--
+                The dependency management of the quickstart itself: the pom of the quickstart imports this BOM to
+                version the Jakarta APIs and the OpenTelemetry artifacts its sources compile against - all provided
+                by the server at runtime. The version is the one of the quickstart's server (42.0.1.Final); the API
+                versions it manages are compatible with the 42.0.0.Final server the harness provisions.
+            -->
+            <dependency>
+                <groupId>org.wildfly.bom</groupId>
+                <artifactId>wildfly-expansion</artifactId>
+                <version>42.0.1.Final</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+</project>

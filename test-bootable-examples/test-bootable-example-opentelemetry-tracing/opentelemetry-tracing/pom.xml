@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-example-opentelemetry-tracing</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>opentelemetry-tracing</artifactId>
+    <packaging>war</packaging>
+
+    <name>Quickstart opentelemetry-tracing (application)</name>
+    <description>The application of the WildFly quickstart opentelemetry-tracing, sources unchanged: a Jakarta REST
+        application whose /implicit-trace endpoint is traced automatically by the server and whose /explicit-trace
+        endpoint records two spans through an injected io.opentelemetry.api.trace.Tracer. The integration test of
+        the harness module deploys this WAR onto the bootable server and asserts that the spans reach the
+        in-process OTLP collector the test runs in its own JVM.</description>
+
+    <build>
+        <!-- The context root of the WAR - and thus the URL the integration test calls - follows the name of
+             the quickstart: /opentelemetry-tracing, without the version suffix of the default name -->
+        <finalName>opentelemetry-tracing</finalName>
+
+        <plugins>
+            <!--
+                The quickstart is a JAX-RS application without a web.xml - the war plugin of the quickstart's own
+                parent tolerates the missing descriptor; this build says it explicitly.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <configuration>
+                    <failOnMissingWebXml>false</failOnMissingWebXml>
+                </configuration>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <!--
+                        Error Prone runs on the quickstart sources as the root build configures it, with one check
+                        switched off: MustBeClosedChecker rejects the ExplicitlyTracedBean of the quickstart, which
+                        discards the Scope that Span.makeCurrent() returns - a pattern the quickstart itself ships
+                        and the example copies unchanged, so the copy must not be edited to satisfy the checker.
+                        The argument list mirrors the root configuration (combine.self="override" replaces it);
+                        only the -Xplugin:ErrorProne argument gains the -Xep:MustBeClosed:OFF flag.
+                    -->
+                    <compilerArgs combine.self="override">
+                        <arg>-XDcompilePolicy=simple</arg>
+                        <arg>--should-stop=ifError=FLOW</arg>
+                        <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
+                        <arg>-Xplugin:ErrorProne -Xep:MustBeClosed:OFF</arg>
+                    </compilerArgs>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <dependencies>
+        <!-- The dependency list of the quickstart, all provided by the server (the versions come from the
+             wildfly-expansion BOM import of the aggregator): the Jakarta APIs and the OpenTelemetry API the
+             sources compile against; the server provides both at runtime - the Jakarta EE platform as the
+             deployment's EE API, the OpenTelemetry API through the opentelemetry layer of the bootable JAR -->
+        <dependency>
+            <groupId>jakarta.inject</groupId>
+            <artifactId>jakarta.inject-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.enterprise</groupId>
+            <artifactId>jakarta.enterprise.cdi-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.ws.rs</groupId>
+            <artifactId>jakarta.ws.rs-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-context</artifactId>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+</project>
