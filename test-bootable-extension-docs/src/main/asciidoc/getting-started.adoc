@@ -1,0 +1,222 @@
+= Getting Started: Your First Test on a Bootable JAR
+Ralf Battenfeld
+:toc: left
+:toclevels: 3
+:sectanchors:
+:sectnums:
+:source-highlighter: highlight.js
+:icons: font
+
+This is the short path from "I have a Maven project" to "my first test runs on a WildFly bootable JAR" - ten minutes,
+five steps, every snippet copy-pasteable. No Docker, no managed server, no manual CLI step: the test declares a server
+with the layers *your* application needs, and the extension provisions, starts and stops it around the test.
+
+You need Java 21 and Maven 3.9+ on the machine that builds your project.
+
+The complete reference - every `@BootableExtension` attribute, the WildFly CLI API, the test resource libraries - is the
+link:user-guide.html[User Guide]; this page is the path through it, not a replacement.
+
+NOTE: The artifact versions in the snippets are the version of this build. Until a release is published, build this
+project once (`mvn clean install` at its root) so the BOM and the extension modules are in your local repository.
+
+== The path in five steps
+
+1. Add the BOM and `test-bootable-extension-core` to your POM.
+2. Provision *your own* server as a bootable JAR with the `wildfly-maven-plugin` - the layers your application needs.
+3. Run your test as an integration test (failsafe), because the bootable JAR is produced in the `package` phase.
+4. Annotate one test class with `@BootableExtension` pointing at that JAR.
+5. Run `mvn clean verify`.
+
+== 1. Add the dependencies
+
+Import the BOM first, so the versions of the extension modules and of the stack they are built against are declared
+once:
+
+[source,xml,subs="attributes"]
+----
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>io.github.ralfbattenfeld</groupId>
+            <artifactId>test-bootable-extension-bom</artifactId>
+            <version>{project-version}</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
+----
+
+Then the test-side dependency - the JUnit 5 runner and the `@BootableExtension` annotation:
+
+[source,xml]
+----
+<dependency>
+    <groupId>io.github.ralfbattenfeld</groupId>
+    <artifactId>test-bootable-extension-core</artifactId>
+    <scope>test</scope>
+</dependency>
+<dependency>
+    <groupId>org.junit.jupiter</groupId>
+    <artifactId>junit-jupiter</artifactId>
+    <!-- the version this build uses -->
+    <version>6.0.0</version>
+    <scope>test</scope>
+</dependency>
+----
+
+The deployment-side dependencies (`test-bootable-extension-cdi` and the test resource libraries) are only needed when
+your deployment declares test resources as beans - see "Next steps" below and the link:user-guide.html[User Guide].
+
+== 2. Provision your own server as a bootable JAR
+
+Add the `wildfly-maven-plugin` to the module your deployment is built in. Its `package` goal provisions a WildFly
+server with exactly the Galleon layers you enable, and packages *your module's own artifact* together with that server
+into an executable bootable JAR - so the deployment under test ships inside the JAR and is deployed while the server
+boots:
+
+[source,xml]
+----
+<properties>
+    <version.wildfly-maven-plugin>6.2.0.Final</version.wildfly-maven-plugin>
+    <version.wildfly>42.0.0.Final</version.wildfly>
+</properties>
+
+<build>
+    <plugins>
+        <plugin>
+            <groupId>org.wildfly.plugins</groupId>
+            <artifactId>wildfly-maven-plugin</artifactId>
+            <version>${version.wildfly-maven-plugin}</version>
+            <configuration>
+                <feature-packs>
+                    <feature-pack>
+                        <location>org.wildfly:wildfly-galleon-pack:${version.wildfly}</location>
+                    </feature-pack>
+                </feature-packs>
+                <layers>
+                    <!-- the servlet container: your web application, on the default HTTP port 8080 -->
+                    <enabled>web-server</enabled>
+                    <enabled>deployment-scanner</enabled>
+                    <!-- provides the HTTP management interface on 9990; ALWAYS required: without it the
+                         server has no management endpoint and the extension cannot do its graceful shutdown -->
+                    <enabled>management</enabled>
+                </layers>
+                <!-- re-provision on every run; otherwise a stale target/server is reused -->
+                <overwrite-provisioned-server>true</overwrite-provisioned-server>
+                <bootable-jar>true</bootable-jar>
+                <bootable-jar-name>${project.artifactId}-bootable.jar</bootable-jar-name>
+            </configuration>
+            <executions>
+                <execution>
+                    <id>build-bootable-jar</id>
+                    <phase>package</phase>
+                    <goals>
+                        <goal>package</goal>
+                    </goals>
+                </execution>
+            </executions>
+        </plugin>
+    </plugins>
+</build>
+----
+
+The result is `target/<your-artifactId>-bootable.jar`, an executable JAR you start with `java -jar` like anything else.
+
+=== Choosing the layers
+
+This is the one decision only you can make: map what your application uses - servlets, EJB, JMS, JPA, REST, tracing,
+... - to layer names in the link:galleon-layers.html[Galleon layers cheat sheet]. Two rules:
+
+* The `management` layer is **always** required - the extension verifies the server and shuts it down gracefully
+  through the HTTP management interface on port 9990.
+* Enable the **minimal** set: Galleon resolves the dependencies of a layer transitively, so never enable the full
+  stack. Every layer you leave out keeps the server smaller and the boot faster.
+
+== 3. Run the test as an integration test
+
+The bootable JAR is produced in the `package` phase, so the test that starts it must run *after* that phase - as an
+integration test through failsafe. Surefire would run it before the JAR exists:
+
+[source,xml]
+----
+<plugin>
+    <groupId>org.apache.maven.plugins</groupId>
+    <artifactId>maven-failsafe-plugin</artifactId>
+    <executions>
+        <execution>
+            <goals>
+                <goal>integration-test</goal>
+                <goal>verify</goal>
+            </goals>
+        </execution>
+    </executions>
+</plugin>
+----
+
+Failsafe picks up every `*IT` class - name your test accordingly (for example `MyAppIT`).
+
+== 4. Write your first test
+
+Annotate the test class with `@BootableExtension` and point it at the bootable JAR. Both paths are relative to the
+module base directory, which is the working directory failsafe runs the test in:
+
+[source,java]
+----
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.ralfbattenfeld.test.bootable.extension.BootableExtension;
+import io.github.ralfbattenfeld.test.bootable.extension.WildFlyCli;
+import org.junit.jupiter.api.Test;
+
+@BootableExtension(bootableJar = "target/my-app-bootable.jar", managementPort = 9990, startupTimeout = 90)
+class MyAppIT {
+
+    @Test
+    void theServerIsRunning(WildFlyCli cli) {
+        // the injected WildFlyCli is connected to the management interface of the started server
+        // and closed again after the test method
+        assertTrue(cli.execute(":read-attribute(name=server-state)").contains("running"));
+    }
+}
+----
+
+The runner starts the server before the first test of the class, waits until it answers on the management interface,
+and stops it after the last test. A second test class with the same `bootableJar`, `installDir` and `managementPort`
+reuses the still-running server instead of booting a second one.
+
+Attributes worth knowing on day one (all of them are documented on the annotation and in the
+link:user-guide.html[User Guide]):
+
+* `installDir` - where the JAR unpacks the server; give it a stable value (`target/bootable-install`) when several
+  test classes should share one server.
+* `startupTimeout` - seconds to wait for the server; raise it if the first boot unpacks a large install directory.
+* `deployment = "target/some-other.war"` - when the archive under test is *not* the artifact the plugin packages
+  (for example an archive built by a sibling module), the runner passes it to the bootable JAR as its `--deployment=`
+  argument, so the server deploys it while it boots - no CLI deploy step needed.
+
+== 5. Run it
+
+[source,bash]
+----
+mvn clean verify
+----
+
+The first run provisions the server (a few minutes, downloaded from the WildFly feature pack), then every run boots
+the provisioned JAR in seconds. Ports 8080 (HTTP) and 9990 (management) must be free; `portOffset` on the annotation
+shifts every port the server exposes when they are not.
+
+== Next steps
+
+* *The full API*: every attribute of `@BootableExtension`, the `WildFlyCli` API (batches, variables, remote hosts,
+  credentials) and the plain `BootableRunner` for driving a bootable JAR outside JUnit - the
+  link:user-guide.html[User Guide].
+* *Test resources as beans of your deployment*: add `test-bootable-extension-cdi` to your deployment and a ready-made
+  library (`test-bootable-library-ldap`, `-h2`, `-derby`, `-kafka`, `-activemq`, `-artemis`, `-oauth2`, `-wiremock`,
+  `-mongo`, `-redis`, ...) - the CDI extension starts every `ITestBootableExtension` bean when the deployment is
+  validated and stops it on shutdown, so your test never starts a broker, database or stub itself. The libraries and
+  how to configure them are in the link:user-guide.html[User Guide]; writing your own resource is one interface.
+* *Which layer provides what*: the link:galleon-layers.html[Galleon layers cheat sheet].
+* *Complete, working examples*: the `test-bootable-examples` modules of this repository run three WildFly quickstarts
+  end to end on bootable JARs - one with an embedded Artemis broker the test starts in its own JVM, one with an
+  in-process OpenTelemetry collector, one with the singleton subsystem electing the deployment.
