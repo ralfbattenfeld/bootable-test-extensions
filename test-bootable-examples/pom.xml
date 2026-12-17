@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-extension</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>test-bootable-examples</artifactId>
+    <packaging>pom</packaging>
+
+    <name>Test Bootable Examples</name>
+    <description>Aggregator of the examples of the bootable test extension. Every module of this aggregator runs a
+        WildFly quickstart as an integration test on a bootable JAR - the quickstart application, the harness that
+        provisions the server and the test that replays the quickstart's manual steps. The modules are listed below
+        and built as part of the reactor.</description>
+
+    <modules>
+        <!-- The WildFly quickstart remote-helloworld-mdb: a servlet that sends JMS messages, MDBs that consume
+             them, on a bootable JAR against the embedded Artemis broker the test starts in its own JVM -->
+        <module>test-bootable-example-helloworld-mdb</module>
+        <!-- The WildFly quickstart opentelemetry-tracing: a traced Jakarta REST application on a bootable JAR
+             whose opentelemetry subsystem ships the spans to an in-process OTLP collector the test starts in
+             its own JVM -->
+        <module>test-bootable-example-opentelemetry-tracing</module>
+    </modules>
+</project>

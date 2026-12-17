@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    The marker file of the harness deployment: the deployment carries no bean of its own - the embedded Artemis
+    broker runs in the JVM of the integration test, not in this deployment - so this is an empty bean archive; the
+    webapp directory with these markers is what the war packaging expects from a web deployment.
+-->
+<beans xmlns="https://jakarta.ee/xml/ns/jakartaee" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="
+         https://jakarta.ee/xml/ns/jakartaee
+         https://jakarta.ee/xml/ns/jakartaee/beans_4_0.xsd"
+       bean-discovery-mode="all">
+</beans>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-examples</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>test-bootable-example-helloworld-mdb</artifactId>
+    <packaging>pom</packaging>
+
+    <name>Test Bootable Example Hello World MDB</name>
+    <description>Example of the bootable test extension: the WildFly quickstart remote-helloworld-mdb - a servlet
+        that sends messages to a JMS queue and a topic, and message-driven beans that consume them - runs as an
+        integration test on a bootable JAR whose deployment carries the embedded Artemis broker library. The test
+        replays the remote-broker CLI configuration of the quickstart, deploys the quickstart WAR through the
+        WildFly CLI and asserts the queue and the topic round trips. See the README.md of this module.</description>
+
+    <modules>
+        <!-- The quickstart application: the WAR of the quickstart, sources unchanged -->
+        <module>remote-helloworld-mdb</module>
+        <!-- The harness: the bootable JAR (a WildFly server whose embedded deployment carries the CDI extension
+             and the Artemis library, so the embedded broker starts with the server) and the integration test
+             that runs the quickstart on it -->
+        <module>remote-helloworld-mdb-harness</module>
+    </modules>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- The Jakarta EE 11 platform APIs the quickstart WAR compiles against, all provided by the server:
+                 the versions of jakarta.jms-api, jakarta.ejb-api, jakarta.servlet-api, jakarta.annotation-api
+                 and jakarta.enterprise.cdi-api come from this BOM -->
+            <dependency>
+                <groupId>jakarta.platform</groupId>
+                <artifactId>jakarta.jakartaee-bom</artifactId>
+                <version>${jakartaee.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+</project>

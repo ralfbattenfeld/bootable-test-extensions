@@ -14,6 +14,7 @@
         <module>test-bootable-extension-runtime</module>
         <module>test-bootable-extension-libraries</module>
         <module>test-bootable-extension-bom</module>
+        <module>test-bootable-examples</module>
         <module>test-bootable-extension-docs</module>
     </modules>
 
