@@ -7,7 +7,7 @@
     <parent>
         <groupId>io.github.ralfbattenfeld</groupId>
         <artifactId>test-bootable-extension</artifactId>
-        <version>1.0.0-SNAPSHOT</version>
+        <version>0.0.1</version>
     </parent>
 
     <artifactId>test-bootable-examples</artifactId>
@@ -18,7 +18,9 @@
         WildFly quickstart as an integration test on a bootable JAR - the quickstart application, the harness that
         provisions the server and the test that replays the quickstart's manual steps. The modules are listed below
         and built as part of the reactor.</description>
-
+    <properties>
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
     <modules>
         <!-- The WildFly quickstart remote-helloworld-mdb: a servlet that sends JMS messages, MDBs that consume
              them, on a bootable JAR against the embedded Artemis broker the test starts in its own JVM -->
