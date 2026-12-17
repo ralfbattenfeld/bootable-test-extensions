@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-example-ha-singleton-deployment</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>ha-singleton-deployment-harness</artifactId>
+    <packaging>war</packaging>
+
+    <name>Quickstart ha-singleton-deployment (bootable JAR harness and integration test)</name>
+    <description>The harness of the example: a WildFly server provisioned with the layers the quickstart needs -
+        the EJB container, the local singleton subsystem, the servlet container, the deployment scanner and the
+        management interface. The quickstart carries no CLI script of its own; the layers are its configuration.
+        The integration test deploys the quickstart WAR through the WildFly CLI, waits for the singleton's timer
+        to log its run in the server log and determines the primary provider of the singleton deployment through
+        the same CLI operation the quickstart's README documents.</description>
+
+    <properties>
+        <version.wildfly-maven-plugin>6.2.0.Final</version.wildfly-maven-plugin>
+        <bootable.jar.name>${project.artifactId}-bootable.jar</bootable.jar.name>
+    </properties>
+
+    <dependencies>
+        <!--
+            The extension API and the runner that start the bootable JAR around the integration test, and the
+            @Inject of the test class; the versions of junit-jupiter come from the root POM.
+        -->
+        <dependency>
+            <groupId>io.github.ralfbattenfeld</groupId>
+            <artifactId>test-bootable-extension-core</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!--
+                Packages the harness deployment (an empty WAR - the quickstart is a separate deployment the
+                integration test deploys) together with a provisioned WildFly server into an executable
+                bootable JAR:
+                target/ha-singleton-deployment-harness-bootable.jar
+                The management layer exposes the HTTP management interface on 9990, which matches the
+                managementPort of the @BootableExtension of the test. Run with: mvn package
+            -->
+            <plugin>
+                <groupId>org.wildfly.plugins</groupId>
+                <artifactId>wildfly-maven-plugin</artifactId>
+                <version>${version.wildfly-maven-plugin}</version>
+                <configuration>
+                    <feature-packs>
+                        <feature-pack>
+                            <location>org.wildfly:wildfly-galleon-pack:${version.wildfly}</location>
+                        </feature-pack>
+                    </feature-packs>
+                    <layers>
+                        <!-- the EJB container: the @Startup @Singleton enterprise bean of the quickstart and its
+                             @ScheduleExpression timer service -->
+                        <enabled>ejb</enabled>
+                        <!-- the singleton subsystem with the local election policy: the singleton service of the
+                             quickstart's deployment is elected cluster-wide - on this single-node server, the
+                             local election, exactly what the quickstart's standalone run does -->
+                        <enabled>singleton-local</enabled>
+                        <!-- the servlet container: the static index.html of the quickstart, on the default HTTP
+                             port 8080 -->
+                        <enabled>web-server</enabled>
+                        <enabled>deployment-scanner</enabled>
+                        <!-- provides the HTTP management interface on 9990; without it the server has no
+                             management endpoint and the extension cannot do its graceful :shutdown -->
+                        <enabled>management</enabled>
+                    </layers>
+                    <!-- re-provision on every run; otherwise a stale target/server is reused -->
+                    <overwrite-provisioned-server>true</overwrite-provisioned-server>
+                    <bootable-jar>true</bootable-jar>
+                    <bootable-jar-name>${bootable.jar.name}</bootable-jar-name>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>build-bootable-jar</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>package</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!--
+                The bootable JAR is produced in the package phase, so the test that starts it runs as an
+                integration test (integration-test phase), not in the default test phase.
+                Run with: mvn clean verify
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

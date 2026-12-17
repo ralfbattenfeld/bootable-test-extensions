@@ -27,5 +27,9 @@
              whose opentelemetry subsystem ships the spans to an in-process OTLP collector the test starts in
              its own JVM -->
         <module>test-bootable-example-opentelemetry-tracing</module>
+        <!-- The WildFly quickstart ha-singleton-deployment: a @Startup @Singleton enterprise bean whose timer
+             runs as a cluster-wide singleton service, on a bootable JAR whose singleton subsystem elects the
+             provider of the deployment -->
+        <module>test-bootable-example-ha-singleton-deployment</module>
     </modules>
 </project>
