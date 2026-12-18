@@ -1,0 +1,10 @@
+---
+name: bootable-test
+description: Migrates a WildFly or Jakarta EE application (or a WildFly quickstart) to integration testing on a WildFly bootable JAR with the bootable-test-extensions JUnit 5 runner — provisioning the server with the minimal Galleon layers, writing the *IT that deploys and asserts, and wiring embedded test resources (broker, database, HTTP stub, LDAP, ...). Use when the user wants to test a Jakarta EE deployment without Docker or a managed server, add @BootableExtension tests, provision a bootable JAR, choose Galleon layers, or set up embedded test resources for a deployment.
+---
+
+This is a pointer stub. The complete, self-contained `bootable-test` skill lives at
+`.agent/skills/bootable-test/` in this repository — read `.agent/skills/bootable-test/SKILL.md` and follow it,
+including its `references/` and `assets/` directories. If this repository is not the project root, the canonical
+copy is at
+<https://github.com/ralfbattenfeld/bootable-test-extensions/tree/main/.agent/skills/bootable-test>.

@@ -16,7 +16,9 @@ link:getting-started.html[Getting Started guide]: the ten-minute path from a Mav
 bootable JAR. For the end-user documentation - how to provision a bootable JAR, run a test with the CDI extensions,
 drive the server through the WildFly CLI and write your own test resource - see the link:user-guide.html[User Guide].
 For the reference of every test resource library - what it starts, its configuration and the clients its bean hands
-out - see the link:libraries.html[Library Extensions Guide]. For the WildFly Galleon layers the bootable JAR harnesses
+out - see the link:libraries.html[Library Extensions Guide]. For the complete, worked-through migration of every
+migrated WildFly quickstart example - the harness POM and the integration test of each one - see the
+link:examples.html[Quickstart Examples] page. For the WildFly Galleon layers the bootable JAR harnesses
 are provisioned with - which layer provides which subsystem - see the link:galleon-layers.html[Galleon layers cheat
 sheet].
 
@@ -30,6 +32,8 @@ bootable JAR.
 CDI extensions, drive the server through the WildFly CLI and run a bootable JAR outside JUnit.
 * link:libraries.html[Library Extensions Guide] - the reference of every test resource library: what it starts, its
 configuration properties and the clients its bean hands out.
+* link:examples.html[Quickstart Examples] - the complete walkthrough of every migrated WildFly quickstart: the harness
+POM and the integration test of each one, with the mapping of the quickstart's manual steps onto the test.
 * link:galleon-layers.html[Galleon layers cheat sheet] - which Galleon layer provides which subsystem of the WildFly
 server.
 

@@ -148,7 +148,8 @@ together with that server into the JAR:
 
 The result is `target/<your-artifactId>-bootable.jar`. `test-bootable-extension-runtime` of this repository is the
 minimal reference module (its layers are `cdi`, `web-server`, `deployment-scanner` and `management`), and the
-`test-bootable-examples` modules run complete WildFly quickstarts end to end on such JARs.
+`test-bootable-examples` modules run complete WildFly quickstarts end to end on such JARs - the complete walkthrough of
+every one of them, the harness POM and the integration test, is the link:examples.html[Quickstart Examples] page.
 
 The bootable JAR is produced in the `package` phase, so the test that starts it must run *after* that phase - as an
 integration test through the `maven-failsafe-plugin` (`integration-test` + `verify` goals), with the test class named

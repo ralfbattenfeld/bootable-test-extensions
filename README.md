@@ -158,6 +158,26 @@ Declare the versions of the extension and of the WildFly / Jakarta EE stack once
 
 The extension modules can then be declared as `<dependency>` without a version.
 
+## AI assistant skill
+
+The integration recipe of this project — provisioning the bootable JAR, choosing the Galleon layers, writing the
+`*IT`, wiring the test resources — ships as a **self-contained agent skill** under
+[`.agent/skills/bootable-test/`](.agent/skills/bootable-test/SKILL.md): the workflow body, four reference files
+(layer selection, the test-resource libraries, the annotation/API reference, a worked example) and the
+copy-paste templates of the two module POMs and the `*IT` skeleton. It needs nothing from this repository at
+runtime.
+
+Adopting this project in your own repository is then a copy:
+
+```bash
+cp -r .agent/skills/bootable-test <your-project>/.agent/skills/    # or your agent runtime's skill directory
+```
+
+and your coding agent follows the skill when a task asks to test a Jakarta EE application on a bootable JAR. In this
+repository the skill is discoverable through the agent conventions: `.claude/skills/bootable-test/SKILL.md` points
+at it for Claude Code, `.github/copilot-instructions.md` for GitHub Copilot, and `AGENTS.md` (the example-migration
+recipe) references it too.
+
 ## Building and testing
 
 ```bash
@@ -184,7 +204,11 @@ mvn -pl test-bootable-extension-docs package
 
 ```
 .
+├── .agent/skills/bootable-test/    # the self-contained agent skill (SKILL.md + references + assets)
+├── .claude/skills/bootable-test/   # pointer stub for Claude Code
+├── .github/copilot-instructions.md # instructions for GitHub Copilot
 ├── config/                          # Eclipse formatter config used by the build
+├── test-bootable-examples/          # the migrated WildFly quickstarts and their harness modules
 ├── test-bootable-extension-bom/     # Bill of Materials
 ├── test-bootable-extension-cdi/     # CDI portable extension for ITestBootableExtension beans
 ├── test-bootable-extension-core/    # @BootableExtension, JUnit 5 runner, BootableRunner

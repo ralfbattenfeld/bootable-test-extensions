@@ -219,6 +219,8 @@ shifts every port the server exposes when they are not.
   link:libraries.html[Library Extensions Guide]; writing your own resource is one interface, documented in the
   link:user-guide.html[User Guide].
 * *Which layer provides what*: the link:galleon-layers.html[Galleon layers cheat sheet].
-* *Complete, working examples*: the `test-bootable-examples` modules of this repository run three WildFly quickstarts
+* *Complete, working examples*: the `test-bootable-examples` modules of this repository run five WildFly quickstarts
   end to end on bootable JARs - one with an embedded Artemis broker the test starts in its own JVM, one with an
-  in-process OpenTelemetry collector, one with the singleton subsystem electing the deployment.
+  in-process OpenTelemetry collector, one with the singleton subsystem electing the deployment, one running two servers
+  from a single bootable JAR, and one with a clustered-singleton delivery group. The complete walkthrough of each one -
+  the harness POM and the integration test - is the link:examples.html[Quickstart Examples] page.

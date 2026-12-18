@@ -1,0 +1,1067 @@
+= Migrated Quickstart Examples: Complete Walkthrough
+Ralf Battenfeld
+:toc: left
+:toclevels: 3
+:sectanchors:
+:sectnums:
+:source-highlighter: highlight.js
+:icons: font
+
+The `test-bootable-examples` modules of this repository run complete WildFly quickstarts end to end on bootable JARs -
+each one as a single `mvn verify`: no Docker, no managed server, no manual CLI step in between. This page walks through
+every migrated quickstart with the *complete* code of its harness: the POM that provisions the bootable JAR and the
+integration test that runs the quickstart on it.
+
+Every example follows the two-module pattern the link:user-guide.html[User Guide] describes: the quickstart itself in
+one module - sources unchanged, its own ITs left out because the example test replaces them - and the bootable JAR
+plus the `*IT` in the harness module. The harness never depends on the quickstart WAR (a `war`-typed dependency would
+be assembled into the harness WAR as an overlay); the aggregator builds the application module first, so
+`../<name>/target/<name>.war` exists when the test deploys it through the CLI.
+
+The examples, in the order this page walks them through:
+
+[cols="2,1,3"]
+|===
+| Quickstart | Test class | What the example demonstrates
+
+| link:https://github.com/wildfly/quickstart/tree/main/ha-singleton-deployment[ha-singleton-deployment]
+| `HaSingletonDeploymentIT`
+| The layers are the whole configuration: deploy, read the server log, query the management model.
+
+| link:https://github.com/wildfly/quickstart/tree/main/remote-helloworld-mdb[remote-helloworld-mdb]
+| `HelloWorldMdbRemoteBrokerIT`
+| A test resource library: the embedded Artemis broker runs in the test JVM, the remaining CLI script steps are replayed.
+
+| link:https://github.com/wildfly/quickstart/tree/main/opentelemetry-tracing[opentelemetry-tracing]
+| `OpenTelemetryTracingIT`
+| A server subsystem that ships data out: the OTLP collector is an in-process gRPC server, the CLI script is baked into the bootable JAR.
+
+| link:https://github.com/wildfly/quickstart/tree/main/jaxrs-client[jaxrs-client]
+| `JaxRsClientTwoServersIT`
+| Two servers from one bootable JAR: a second install dir and a `portOffset`.
+
+| link:https://github.com/wildfly/quickstart/tree/main/messaging-clustering-singleton[messaging-clustering-singleton]
+| `MessagingClusteringSingletonIT`
+| The broker and the singleton election together: delivery group replay, `singleton-local` layer.
+|===
+
+Run any single example from the repository root:
+
+[source,bash]
+----
+mvn clean verify -pl test-bootable-examples/test-bootable-example-<name> -am
+----
+
+Ports 8080 (HTTP) and 9990 (management) must be free; the first run provisions the server and takes a while.
+
+== ha-singleton-deployment: the layers are the configuration
+
+The quickstart is a `@Startup @Singleton` enterprise bean whose `@ScheduleExpression` timer runs as a cluster-wide
+singleton service. Its manual run needs a server whose profile carries the singleton subsystem and the WAR deployed
+onto it - no CLI script at all. The example maps the manual steps one for one:
+
+* *The server* - the bootable JAR provisions the layers the quickstart needs: `ejb` (the singleton bean and its timer
+service), `singleton-local` (the singleton election of a single node - the cluster election of one node, exactly what
+the quickstart's standalone run does), `web-server`, `deployment-scanner` and `management`. The layers *are* the
+configuration; there is nothing to replay.
+* *The deployment* - `cli.execute("deploy ...")` in a `@BeforeAll`, the same command the jboss-cli console runs; it
+blocks until the deployment has started and the timer registered with the singleton subsystem.
+* *The verification* - the assertions of the quickstart's own README: the static page answers, the timer logs its run
+in the server log, the primary provider of the singleton deployment is determined through the CLI operation the README
+documents - and it is this node.
+
+=== The modules
+
+[source,text]
+----
+test-bootable-example-ha-singleton-deployment/
+├── ha-singleton-deployment/              the quickstart, sources unchanged
+└── ha-singleton-deployment-harness/
+    ├── pom.xml                           the bootable JAR (the layers above)
+    └── src/test/java/.../HaSingletonDeploymentIT.java
+----
+
+=== The harness POM
+
+[source,xml]
+----
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-example-ha-singleton-deployment</artifactId>
+        <version>0.0.1</version>
+    </parent>
+
+    <artifactId>ha-singleton-deployment-harness</artifactId>
+    <packaging>war</packaging>
+
+    <properties>
+        <version.wildfly-maven-plugin>6.2.0.Final</version.wildfly-maven-plugin>
+        <bootable.jar.name>${project.artifactId}-bootable.jar</bootable.jar.name>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.github.ralfbattenfeld</groupId>
+            <artifactId>test-bootable-extension-core</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.wildfly.plugins</groupId>
+                <artifactId>wildfly-maven-plugin</artifactId>
+                <version>${version.wildfly-maven-plugin}</version>
+                <configuration>
+                    <feature-packs>
+                        <feature-pack>
+                            <location>org.wildfly:wildfly-galleon-pack:${version.wildfly}</location>
+                        </feature-pack>
+                    </feature-packs>
+                    <layers>
+                        <enabled>ejb</enabled>
+                        <enabled>singleton-local</enabled>
+                        <enabled>web-server</enabled>
+                        <enabled>deployment-scanner</enabled>
+                        <enabled>management</enabled>
+                    </layers>
+                    <overwrite-provisioned-server>true</overwrite-provisioned-server>
+                    <bootable-jar>true</bootable-jar>
+                    <bootable-jar-name>${bootable.jar.name}</bootable-jar-name>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>build-bootable-jar</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>package</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>
+----
+
+The POM carries the same three conventions as every harness in this repository: the layers with a comment saying which
+part of the quickstart needs them (shortened in the listing above, complete in the module), `management` always (without
+the HTTP management interface the extension cannot do its graceful `:shutdown`), `overwrite-provisioned-server=true` so
+a stale `target/server` is never reused, and failsafe - the bootable JAR is produced in the `package` phase, so the
+test runs as an integration test.
+
+=== The integration test
+
+[source,java]
+----
+package io.github.ralfbattenfeld.test.bootable.extension.example.hasingletondeployment;
+
+import static io.github.ralfbattenfeld.test.bootable.extension.example.hasingletondeployment.HaSingletonDeploymentIT.BOOTABLE_JAR;
+import static io.github.ralfbattenfeld.test.bootable.extension.example.hasingletondeployment.HaSingletonDeploymentIT.INSTALL_DIR;
+import static io.github.ralfbattenfeld.test.bootable.extension.example.hasingletondeployment.HaSingletonDeploymentIT.MANAGEMENT_PORT;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
+import io.github.ralfbattenfeld.test.bootable.extension.BootableExtension;
+import io.github.ralfbattenfeld.test.bootable.extension.BootableExtensions;
+import io.github.ralfbattenfeld.test.bootable.extension.WildFlyCli;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
+
+/**
+ * The WildFly quickstart ha-singleton-deployment as an integration test: the quickstart - a {@code @Startup @Singleton}
+ * enterprise bean whose {@code @ScheduleExpression} timer runs as a cluster-wide singleton service - runs on the
+ * bootable JAR this module builds, with no Docker cluster, no managed server and no manual CLI step in between.
+ * <p>
+ * The quickstart carries no CLI script of its own; its configuration is the server profile it runs on - the
+ * standalone-ha profile of a cluster, or the standalone profile on a single node where the singleton is elected by the
+ * local election policy. This test maps those manual steps one for one:
+ * <ul>
+ * <li><b>The server</b> - the bootable JAR provisions the layers the quickstart needs: the EJB container (the singleton
+ * bean and its timer service), the local singleton subsystem (the singleton election of a single node, exactly what the
+ * quickstart's standalone run does), the servlet container and the deployment scanner. The singleton subsystem of the
+ * quickstart's deployment is elected like on a cluster - the local election is the cluster election of a single
+ * node.</li>
+ * <li><b>The deployment</b> - the unmodified quickstart WAR deploys through {@code cli.execute("deploy ...")}, the same
+ * command the jboss-cli console runs; the command blocks until the deployment has started, the singleton bean activated
+ * and its timer registered with the singleton subsystem.</li>
+ * </ul>
+ * The assertions are the ones of the quickstart's own README - the static page answers, the timer logs its run in the
+ * server log, and the primary provider of the singleton deployment is determined through the CLI - extended by the fact
+ * that this node is the provider: the singleton runs here. Named *IT so failsafe runs it in the integration-test phase,
+ * after the wildfly-maven-plugin has produced the bootable JAR in the package phase.
+ */
+@BootableExtensions({
+        @BootableExtension(bootableJar = BOOTABLE_JAR, installDir = INSTALL_DIR, managementPort = MANAGEMENT_PORT, startupTimeout = 90, shutdownTimeout = 5) })
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+@DisplayName("ha-singleton-deployment quickstart on a bootable server with the local singleton election")
+class HaSingletonDeploymentIT {
+
+    /** Relative to the module base dir, which is the surefire/failsafe working directory. */
+    static final String BOOTABLE_JAR = "target/ha-singleton-deployment-harness-bootable.jar";
+    static final String INSTALL_DIR = "target/bootable-install";
+    static final int MANAGEMENT_PORT = 9990;
+
+    /** The quickstart WAR the before-all deploys; built by the sibling module of the aggregator. */
+    private static final String APP_WAR = "../ha-singleton-deployment/target/ha-singleton-deployment.war";
+
+    /** The static page of the quickstart, on the default HTTP port of the server. */
+    private static final String APP_BASE_URL = "http://localhost:8080/ha-singleton-deployment";
+
+    /**
+     * The server log of the provisioned server: the singleton assertions read it, as a reader of the log would in the
+     * manual run of the quickstart.
+     */
+    private static final Path SERVER_LOG = Path.of(INSTALL_DIR, "standalone", "log", "server.log");
+
+    /** How long the singleton may take to start: the timer fires every 5 seconds, but the election comes first. */
+    private static final Duration SINGLETON_TIMEOUT = Duration.ofSeconds(60);
+
+    /**
+     * Deploys the quickstart WAR. The before-all opens its own CLI session - the injected {@link WildFlyCli} parameters
+     * belong to the test methods - and closes it with the block; every operation fails the class through a
+     * WildFlyCliException if the server rejects it, so a broken deployment never reaches a test.
+     */
+    @BeforeAll
+    static void deploy() {
+        try (final var cli = new WildFlyCli(MANAGEMENT_PORT)) {
+            // The quickstart WAR deploys onto the running server; 'deploy' blocks until the deployment has
+            // started, the @Startup singleton bean activated and its timer registered with the singleton
+            // subsystem of the server.
+            cli.execute("deploy " + APP_WAR);
+        }
+    }
+
+    @Test
+    @Order(1)
+    @DisplayName("the static page of the quickstart answers, as the quickstart's own IT checks")
+    void indexPageIsAvailable() throws Exception {
+        // The context root redirects to its trailing-slash form, where the servlet container serves the
+        // index.html of the quickstart.
+        final var body = get("/");
+        assertTrue(body.contains("deployed successfully"), () -> "unexpected servlet response: " + body);
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("the singleton's timer is initializing and runs every 5 seconds")
+    void singletonTimerRuns() throws Exception {
+        // What the quickstart logs once, when the singleton service starts on this node: the timer of the
+        // quickstart registers itself with the singleton subsystem.
+        awaitLogEntry("SingletonTimer is initializing.");
+        // What the quickstart logs on every fire of the timer - every 5 seconds, per its ScheduleExpression:
+        // the timer service of the singleton deployment really runs, elected as a singleton.
+        awaitLogEntry("SingletonTimer: Hello World!");
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("the primary provider of the singleton deployment is this node, as the quickstart's README determines it")
+    void primaryProviderIsThisNode(WildFlyCli cli) {
+        // The CLI operation of the quickstart's README: the runtime resource of the deployment under the
+        // singleton subsystem carries the elected providers and tells which one is the primary.
+        final var output = cli.execute(
+                "/subsystem=singleton/singleton-policy=default/deployment=ha-singleton-deployment.war:read-resource(include-runtime=true)");
+        assertTrue(output.contains("\"is-primary\" => true"),
+                () -> "the singleton deployment is not primary on this node: " + output);
+        assertTrue(output.contains("\"primary-provider\""),
+                () -> "the singleton deployment has no primary provider: " + output);
+        assertTrue(output.contains("\"providers\""), () -> "the singleton deployment has no provider: " + output);
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("the deployed quickstart WAR shows up in the management model of the running server")
+    void deployedWarIsVisible(WildFlyCli cli) {
+        // The injected CLI of the test method: the deployment the before-all made is part of the server model.
+        assertTrue(cli.execute("ls /deployment").contains("ha-singleton-deployment.war"));
+    }
+
+    /** The GET of the static page of the quickstart, with the status check of the quickstart's own test. */
+    private static String get(final String path) throws IOException, InterruptedException {
+        try (final var client = HttpClient.newHttpClient()) {
+            final var response = client.send(HttpRequest.newBuilder(URI.create(APP_BASE_URL + path)).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, response.statusCode(), () -> "GET " + path + " responded with " + response.statusCode());
+            return response.body();
+        }
+    }
+
+    /**
+     * Polls the server log until the entry of the singleton shows up in it, and fails the test with the tail of the log
+     * when the singleton did not run in time. The log is the only place the quickstart reports its singleton, so the
+     * test reads it the way a person running the quickstart by hand would.
+     */
+    private static void awaitLogEntry(final String entry) throws IOException, InterruptedException {
+        final var deadline = System.nanoTime() + SINGLETON_TIMEOUT.toNanos();
+        var log = "";
+        while (System.nanoTime() < deadline) {
+            log = Files.readString(SERVER_LOG);
+            if (log.contains(entry)) {
+                return;
+            }
+            Thread.sleep(250);
+        }
+        fail("the server did not log '" + entry + "' within " + SINGLETON_TIMEOUT.toSeconds() + " s; " + SERVER_LOG
+                + " ends with: " + log.substring(Math.max(0, log.length() - 500)));
+    }
+}
+----
+
+The three assertion patterns of this example are the three this repository uses everywhere: *HTTP* (the JDK
+`HttpClient` against `http://localhost:8080/<finalName>` - request the trailing-slash path, the context root
+302-redirects to it), the *server log* (poll `<installDir>/standalone/log/server.log` until the quickstart's log line
+shows up) and the *management model* (`cli.execute("...:read-resource(include-runtime=true)")`).
+
+== remote-helloworld-mdb: the broker runs in the test JVM
+
+The quickstart is a servlet that sends five messages to a JMS queue or a topic, and message-driven beans that consume
+them. Its manual run needs three things by hand: a Docker Artemis broker on port 61616, a live WildFly server, and
+`configure-remote-broker.cli` against it. The example replaces those three steps:
+
+* *The broker* - the embedded Artemis broker of `test-bootable-library-artemis` runs in the *test* JVM and is pinned to
+port 61616, the port the quickstart's script hardcodes; the queue and the topic are pre-created, because the script's
+factory runs with `enable-amq1-prefix=false`. The broker cannot run in the server's deployment: jctools, the queue
+library of the broker, needs `sun.misc.Unsafe`, which the WildFly deployment classloader cannot load.
+* *The server configuration* - the layers provision what the script's first steps produce (the outbound socket binding
+to localhost:61616 and the `artemis` remote connector, via `remote-activemq`); what is left - the pooled connection
+factory and the two defaults - is replayed through a `WildFlyCli` session, the operations of the script verbatim.
+* *The deployment* - the WAR deploys last, so its MDBs activate against a broker that is already up.
+
+=== The modules
+
+[source,text]
+----
+test-bootable-example-helloworld-mdb/
+├── remote-helloworld-mdb/                the quickstart, sources unchanged
+└── remote-helloworld-mdb-harness/
+    ├── pom.xml                           the bootable JAR + the Artemis test library
+    └── src/test/java/.../HelloWorldMdbRemoteBrokerIT.java
+----
+
+The harness POM adds one dependency to the pattern of the previous example - the test resource library:
+
+[source,xml]
+----
+<dependency>
+    <groupId>io.github.ralfbattenfeld</groupId>
+    <artifactId>test-bootable-library-artemis</artifactId>
+    <version>${project.version}</version>
+    <scope>test</scope>
+</dependency>
+----
+
+and its layers are `cdi`, `web-server`, `deployment-scanner`, `management`, `ejb`, `messaging-activemq` and
+`remote-activemq` (each with the comment that maps it to the part of the quickstart it provides - see the module).
+
+=== The integration test
+
+The test starts the broker, replays the script and deploys in one ordered `@BeforeAll` (the listing starts at the
+class declaration - the package and import headers of the test module are left out):
+
+[source,java]
+----
+@BootableExtensions({
+        @BootableExtension(bootableJar = BOOTABLE_JAR, installDir = INSTALL_DIR, managementPort = MANAGEMENT_PORT, startupTimeout = 90, shutdownTimeout = 5) })
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+@DisplayName("remote-helloworld-mdb quickstart on a bootable server with an Artemis broker in the test JVM")
+class HelloWorldMdbRemoteBrokerIT {
+
+    /** Relative to the module base dir, which is the surefire/failsafe working directory. */
+    static final String BOOTABLE_JAR = "target/remote-helloworld-mdb-harness-bootable.jar";
+    static final String INSTALL_DIR = "target/bootable-install";
+    static final int MANAGEMENT_PORT = 9990;
+
+    /** The port the quickstart's remote-broker configuration hardcodes; the broker of this test listens on it. */
+    private static final String BROKER_PORT = "61616";
+
+    /** The queue and the topic the quickstart uses; the broker binds them as address infos on start. */
+    private static final String QUEUE = "HelloWorldMDBQueue";
+    private static final String TOPIC = "HelloWorldMDBTopic";
+
+    /** The quickstart WAR the before-all deploys; built by the sibling module of the aggregator. */
+    private static final String APP_WAR = "../remote-helloworld-mdb/target/remote-helloworld-mdb.war";
+
+    /** The servlet of the quickstart, on the default HTTP port of the server. */
+    private static final String APP_BASE_URL = "http://localhost:8080/remote-helloworld-mdb";
+
+    /**
+     * The server log of the provisioned server: the MDB consumption assertions read it, as a reader of the log would in
+     * the manual run of the quickstart.
+     */
+    private static final Path SERVER_LOG = Path.of(INSTALL_DIR, "standalone", "log", "server.log");
+
+    /** How long a message-driven bean may take to consume the messages of a test. */
+    private static final Duration CONSUMPTION_TIMEOUT = Duration.ofSeconds(30);
+
+    /**
+     * How long the topic round trip as a whole may take: a topic message reaches only the subscriptions that exist when
+     * it is published, so the test waits for the subscription of the topic MDB and republishes while the consumed line
+     * does not show up - see {@link #topicRoundTrip()}.
+     */
+    private static final Duration TOPIC_ROUND_TRIP_TIMEOUT = Duration.ofSeconds(90);
+
+    /** The embedded broker of this test JVM - started before the deployment, stopped after the tests. */
+    private static ArtemisTestBootableExtension broker;
+
+    @BeforeAll
+    static void startBrokerThenConfigureAndDeploy() {
+        broker = new ArtemisTestBootableExtension();
+        final var config = new Properties();
+        config.setProperty(ArtemisTestBootableExtension.PORT_PROPERTY, BROKER_PORT);
+        config.setProperty(ArtemisTestBootableExtension.QUEUES_PROPERTY, QUEUE);
+        config.setProperty(ArtemisTestBootableExtension.TOPICS_PROPERTY, TOPIC);
+        broker.start(config);
+        try (final var cli = new WildFlyCli(MANAGEMENT_PORT)) {
+            // The pooled connection factory to the remote broker, as in the script: the artemis connector of the
+            // provisioned server, enable-amq1-prefix=false so the destination names of the quickstart resolve
+            // against the broker as they are, and the admin/admin credentials the script uses.
+            cli.execute("/subsystem=messaging-activemq/pooled-connection-factory=RemoteConnectionFactory:add("
+                    + "connectors=[artemis],"
+                    + "entries=[java:jboss/RemoteConnectionFactory,java:jboss/exported/jms/RemoteConnectionFactory],"
+                    + "enable-amq1-prefix=false,user=admin,password=admin)");
+            // The resource adapter of the EJBs (the message-driven beans of the quickstart) and the default JMS
+            // connection factory (the JMSContext injection of the servlet) are both the factory to the broker.
+            cli.execute(
+                    "/subsystem=ejb3:write-attribute(name=default-resource-adapter-name,value=RemoteConnectionFactory)");
+            cli.execute(
+                    "/subsystem=ee/service=default-bindings:write-attribute(name=jms-connection-factory,value=java:jboss/RemoteConnectionFactory)");
+            // The quickstart WAR deploys last, so its message-driven beans activate against the broker that is
+            // already up; 'deploy' blocks until the deployment has started.
+            cli.execute("deploy " + APP_WAR);
+        }
+    }
+
+    /** Stops the broker of this JVM again; the server is stopped by the extension after the tests. */
+    @AfterAll
+    static void stopBroker() {
+        if (broker != null) {
+            broker.stop();
+            broker = null;
+        }
+    }
+
+    @Test
+    @Order(1)
+    @DisplayName("the servlet sends five messages to the queue and the MDB consumes them")
+    void queueRoundTrip() throws Exception {
+        final var body = get("/HelloWorldMDBServletClient");
+        // The response lines of the quickstart's BasicRuntimeIT: the five messages the servlet sent.
+        assertTrue(body.contains("Message (4): This is message 5"), () -> "unexpected servlet response: " + body);
+        // What the quickstart leaves to the server log: the MDB of the queue consumed the messages. The messages of
+        // one queue are consumed in order, so the fifth line proves all five arrived. Unlike a topic, a queue holds
+        // its messages until a consumer takes them, so one GET is enough here.
+        if (!awaitLogEntry("Received Message from queue: This is message 5", CONSUMPTION_TIMEOUT)) {
+            fail("the server did not log 'Received Message from queue: This is message 5' within "
+                    + CONSUMPTION_TIMEOUT.toSeconds() + " s; " + SERVER_LOG + " ends with: " + logTail());
+        }
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("the servlet sends five messages to the topic and the MDB consumes them")
+    void topicRoundTrip() throws Exception {
+        // A topic delivers a message only to the subscriptions that exist when it is published: the subscription of
+        // the topic MDB is non-durable (clientID=null, durable=false) and the broker of this test keeps nothing on
+        // disk, so a message published before the subscription is bound on the broker is lost for good - the MDB
+        // activation still in flight, or the resource adapter reconnecting after a dropped connection, silently
+        // swallows the messages of one GET. The test therefore waits for the subscription on the broker - which
+        // runs in this JVM and can be queried - before it publishes, and hits the servlet again while the consumed
+        // line does not show up, the way a person running the quickstart by hand refreshes the page and reads the log.
+        final var deadline = System.nanoTime() + TOPIC_ROUND_TRIP_TIMEOUT.toNanos();
+        while (System.nanoTime() < deadline) {
+            if (!awaitTopicSubscription(deadline)) {
+                break;
+            }
+            final var body = get("/HelloWorldMDBServletClient?topic");
+            assertTrue(body.contains("Message (4): This is message 5"), () -> "unexpected servlet response: " + body);
+            if (awaitLogEntry("Received Message from topic: This is message 5", CONSUMPTION_TIMEOUT)) {
+                return;
+            }
+        }
+        fail("the topic MDB did not log 'Received Message from topic: This is message 5' within "
+                + TOPIC_ROUND_TRIP_TIMEOUT.toSeconds() + " s; " + SERVER_LOG + " ends with: " + logTail());
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("the deployed quickstart WAR shows up in the management model of the running server")
+    void deployedWarIsVisible(WildFlyCli cli) {
+        // The injected CLI of the test method: the deployment the before-all made is part of the server model.
+        assertTrue(cli.execute("ls /deployment").contains("remote-helloworld-mdb.war"));
+    }
+
+    /** The GET of the servlet, with the status check of the quickstart's own test. */
+    private static String get(final String path) throws IOException, InterruptedException {
+        try (final var client = HttpClient.newHttpClient()) {
+            final var response = client.send(HttpRequest.newBuilder(URI.create(APP_BASE_URL + path)).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, response.statusCode(), () -> "GET " + path + " responded with " + response.statusCode());
+            return response.body();
+        }
+    }
+
+    /**
+     * Polls the server log until the entry of a consumed message shows up in it, and reports whether it did within the
+     * timeout.
+     */
+    private static boolean awaitLogEntry(final String entry, final Duration timeout)
+            throws IOException, InterruptedException {
+        final var deadline = System.nanoTime() + timeout.toNanos();
+        while (System.nanoTime() < deadline) {
+            if (Files.readString(SERVER_LOG).contains(entry)) {
+                return true;
+            }
+            Thread.sleep(250);
+        }
+        return false;
+    }
+
+    /**
+     * Polls the broker of this JVM - the test and the broker share it - until the topic address carries at least one
+     * binding: the non-durable subscription the activation of the topic MDB creates when it registers its consumer.
+     * Until that binding exists, a message published to the topic is delivered to nobody and dropped.
+     */
+    private static boolean awaitTopicSubscription(final long deadlineNanos) throws InterruptedException {
+        while (System.nanoTime() < deadlineNanos) {
+            try {
+                if (!broker.broker().bindingQuery(SimpleString.of(TOPIC)).getQueueNames().isEmpty()) {
+                    return true;
+                }
+            } catch (final Exception ex) {
+                throw new IllegalStateException("cannot query the bindings of the broker for the topic " + TOPIC, ex);
+            }
+            Thread.sleep(250);
+        }
+        return false;
+    }
+
+    /** The tail of the server log, what a failing assertion shows of the log. */
+    private static String logTail() throws IOException {
+        final var log = Files.readString(SERVER_LOG);
+        return log.substring(Math.max(0, log.length() - 500));
+    }
+}
+----
+
+Two things this example teaches that the other tests do not show: the CLI replay of a quickstart script happens *before*
+the deploy, in the same `@BeforeAll` that started the resource - the order of the manual steps, preserved -; and a
+topic test must respect the delivery semantics of a topic: a message reaches only the subscriptions that exist when it
+is published, which is why the test waits for the MDB's subscription on the in-process broker before it publishes.
+
+== opentelemetry-tracing: the collector is a gRPC server in the test JVM
+
+The quickstart is a Jakarta REST application whose endpoints are traced - the explicit ones with an injected
+`io.opentelemetry.api.trace.Tracer`. Its manual run needs a Docker collector container on the OTLP gRPC port 4317 and
+`configure-opentelemetry.cli` against a live server. The example replaces both:
+
+* *The collector* - `InProcessOtlpCollector` is a gRPC server speaking the OTLP protocol, in the JVM of the test, on
+the very port 4317 the script hardcodes. The subsystem exports to it exactly as it would to the container; the test
+reads the received spans back.
+* *The server configuration* - `configure-opentelemetry.cli`, copied into the module unchanged, is baked into the
+bootable JAR by the `<packaging-scripts>` mechanism of the `wildfly-maven-plugin` - the same mechanism the quickstart
+itself uses. The endpoint attribute is not hot-updatable on a running server, which is why the configuration belongs
+into the `package` phase rather than into a CLI session of the test. The layers (`cdi`, `jaxrs`,
+`deployment-scanner`, `management`, `opentelemetry`) provision the parts of the script the server already carries.
+* *The deployment* - the WAR deploys through the CLI like everywhere else.
+
+=== The harness POM
+
+The POM carries the pattern of the other harnesses plus two additions: the test-scope gRPC / OTLP dependencies of the
+in-process collector, and the `<packaging-scripts>` block that bakes the quickstart's own script into the JAR:
+
+[source,xml]
+----
+<properties>
+    <version.grpc>1.70.0</version.grpc>
+    <version.opentelemetry-proto>1.5.0-alpha</version.opentelemetry-proto>
+</properties>
+
+<dependencies>
+    <dependency>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-extension-core</artifactId>
+        <version>${project.version}</version>
+        <scope>test</scope>
+    </dependency>
+    <dependency>
+        <groupId>org.junit.jupiter</groupId>
+        <artifactId>junit-jupiter</artifactId>
+        <scope>test</scope>
+    </dependency>
+
+    <!-- The in-process OTLP collector: the OTLP protocol stubs and the gRPC server. -->
+    <dependency>
+        <groupId>io.opentelemetry.proto</groupId>
+        <artifactId>opentelemetry-proto</artifactId>
+        <version>${version.opentelemetry-proto}</version>
+        <scope>test</scope>
+    </dependency>
+    <dependency>
+        <groupId>io.grpc</groupId>
+        <artifactId>grpc-netty-shaded</artifactId>
+        <version>${version.grpc}</version>
+        <scope>test</scope>
+    </dependency>
+    <dependency>
+        <groupId>io.grpc</groupId>
+        <artifactId>grpc-stub</artifactId>
+        <version>${version.grpc}</version>
+        <scope>test</scope>
+    </dependency>
+    <dependency>
+        <groupId>io.grpc</groupId>
+        <artifactId>grpc-protobuf</artifactId>
+        <version>${version.grpc}</version>
+        <scope>test</scope>
+    </dependency>
+</dependencies>
+
+<build>
+    <plugins>
+        <plugin>
+            <groupId>org.wildfly.plugins</groupId>
+            <artifactId>wildfly-maven-plugin</artifactId>
+            <version>${version.wildfly-maven-plugin}</version>
+            <configuration>
+                <feature-packs>
+                    <feature-pack>
+                        <location>org.wildfly:wildfly-galleon-pack:${version.wildfly}</location>
+                    </feature-pack>
+                </feature-packs>
+                <layers>
+                    <enabled>cdi</enabled>
+                    <enabled>jaxrs</enabled>
+                    <enabled>deployment-scanner</enabled>
+                    <enabled>management</enabled>
+                    <enabled>opentelemetry</enabled>
+                </layers>
+                <overwrite-provisioned-server>true</overwrite-provisioned-server>
+                <bootable-jar>true</bootable-jar>
+                <bootable-jar-name>${bootable.jar.name}</bootable-jar-name>
+                <!-- The same packaging-scripts mechanism the quickstart itself uses: the script configures
+                     the provisioned server in the package phase, so the bootable JAR carries the OTLP
+                     exporter configuration - the endpoint localhost:4317, the otlp exporter, the always-on
+                     sampler - from the first startup on. -->
+                <packaging-scripts>
+                    <packaging-script>
+                        <scripts>
+                            <script>${basedir}/configure-opentelemetry.cli</script>
+                        </scripts>
+                    </packaging-script>
+                </packaging-scripts>
+            </configuration>
+            <executions>
+                <execution>
+                    <id>build-bootable-jar</id>
+                    <phase>package</phase>
+                    <goals>
+                        <goal>package</goal>
+                    </goals>
+                </execution>
+            </executions>
+        </plugin>
+        <!-- the failsafe integration-test + verify goals, as in every harness -->
+    </plugins>
+</build>
+----
+
+=== The integration test
+
+The `@BeforeAll` starts the collector, verifies the exporter configuration the packaging script baked into the JAR, and
+then deploys; `@AfterAll` stops the collector again (the listing starts at the class declaration - the package and
+import headers of the test module are left out):
+
+[source,java]
+----
+@BootableExtensions({
+        @BootableExtension(bootableJar = BOOTABLE_JAR, installDir = INSTALL_DIR, managementPort = MANAGEMENT_PORT, startupTimeout = 90, shutdownTimeout = 5) })
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+@DisplayName("opentelemetry-tracing quickstart on a bootable server with an in-process OTLP collector")
+class OpenTelemetryTracingIT {
+
+    /** Relative to the module base dir, which is the surefire/failsafe working directory. */
+    static final String BOOTABLE_JAR = "target/opentelemetry-tracing-harness-bootable.jar";
+    static final String INSTALL_DIR = "target/bootable-install";
+    static final int MANAGEMENT_PORT = 9990;
+
+    /** The quickstart WAR the before-all deploys; built by the sibling module of the aggregator. */
+    private static final String APP_WAR = "../opentelemetry-tracing/target/opentelemetry-tracing.war";
+
+    /** The application of the quickstart, on the default HTTP port of the server. */
+    private static final String APP_BASE_URL = "http://localhost:8080/opentelemetry-tracing";
+
+    /** How long the subsystem may take to export a span: the exports are batched, not immediate. */
+    private static final Duration SPAN_TIMEOUT = Duration.ofSeconds(30);
+
+    /** The names of the two spans ExplicitlyTracedBean records through the injected Tracer. */
+    private static final String PREPARE_HELLO_SPAN = "prepare-hello";
+    private static final String PROCESS_HELLO_SPAN = "process-hello";
+
+    /** The in-process collector of this test JVM - started before the deployment, stopped after the tests. */
+    private static InProcessOtlpCollector collector;
+
+    @BeforeAll
+    static void startCollectorThenDeploy() throws IOException, InterruptedException {
+        collector = new InProcessOtlpCollector();
+        collector.start();
+        try (final var cli = new WildFlyCli(MANAGEMENT_PORT)) {
+            // The configuration configure-opentelemetry.cli baked into the bootable JAR: the OTLP exporter sends
+            // to the collector of this test. The endpoint attribute is not hot-updatable on a running server, and
+            // the script leaves it as the expression it wrote; the server resolves the expression per request.
+            // The read is polled: right after the startup the CLI occasionally receives the unresolved expression,
+            // the next read resolves it; the polling absorbs that, the assertion itself stays exact.
+            final var expectedEndpoint = "http://localhost:" + InProcessOtlpCollector.OTLP_PORT;
+            final var deadline = System.nanoTime() + SPAN_TIMEOUT.toNanos();
+            String endpoint = "";
+            while (!endpoint.contains(expectedEndpoint)) {
+                endpoint = cli
+                        .execute("/subsystem=opentelemetry:read-attribute(name=endpoint,resolve-expressions=true)");
+                if (!endpoint.contains(expectedEndpoint) && System.nanoTime() >= deadline) {
+                    break;
+                }
+                Thread.sleep(500);
+            }
+            final var resolvedEndpoint = endpoint;
+            assertTrue(resolvedEndpoint.contains(expectedEndpoint),
+                    () -> "the opentelemetry subsystem does not export to the collector: " + resolvedEndpoint);
+            // The quickstart WAR deploys last, so its instrumentation is in place before the first request;
+            // 'deploy' blocks until the deployment has started.
+            cli.execute("deploy " + APP_WAR);
+        }
+    }
+
+    /** Stops the collector of this JVM again; the server is stopped by the extension after the tests. */
+    @AfterAll
+    static void stopCollector() {
+        if (collector != null) {
+            collector.stop();
+            collector = null;
+        }
+    }
+
+    @Test
+    @Order(1)
+    @DisplayName("the root endpoint answers, as the quickstart's own IT checks")
+    void rootEndpointIsAvailable() throws Exception {
+        final var body = get("");
+        assertTrue(body.contains("deployed successfully"), () -> "unexpected servlet response: " + body);
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("the implicit-trace endpoint answers and the server exports the span of the request")
+    void implicitTraceIsExported() throws Exception {
+        // The span of a request is recorded by the instrumentation of the server, not by the application: the test
+        // counts the spans before the request and waits for the export that carries at least one more.
+        final var spansBefore = collector.getReceivedSpans().size();
+        final var body = get("/implicit-trace");
+        assertEquals("hello", body);
+        collector.awaitMatchingSpans(spansBefore + 1, span -> true, SPAN_TIMEOUT);
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("the explicit-trace endpoint answers and both spans of the bean reach the collector")
+    void explicitTraceIsExported() throws Exception {
+        final var body = get("/explicit-trace");
+        assertEquals("HELLO", body);
+        // The two spans ExplicitlyTracedBean records through the injected Tracer - named by the application, so
+        // the assertion names them too, the way a reader of the quickstart's collector output would look for them.
+        collector.awaitMatchingSpans(1, span -> PREPARE_HELLO_SPAN.equals(span.name()), SPAN_TIMEOUT);
+        collector.awaitMatchingSpans(1, span -> PROCESS_HELLO_SPAN.equals(span.name()), SPAN_TIMEOUT);
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("the deployed quickstart WAR shows up in the management model of the running server")
+    void deployedWarIsVisible(WildFlyCli cli) {
+        // The injected CLI of the test method: the deployment the before-all made is part of the server model.
+        assertTrue(cli.execute("ls /deployment").contains("opentelemetry-tracing.war"));
+    }
+
+    /** The GET of an endpoint of the quickstart, with the status check of the quickstart's own tests. */
+    private static String get(final String path) throws IOException, InterruptedException {
+        try (final var client = HttpClient.newHttpClient()) {
+            final var response = client.send(HttpRequest.newBuilder(URI.create(APP_BASE_URL + path)).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, response.statusCode(), () -> "GET " + path + " responded with " + response.statusCode());
+            return response.body();
+        }
+    }
+}
+----
+
+`InProcessOtlpCollector` - the test support class of this example, not part of the extension - is a plain gRPC server
+with three services: the trace service records every span of every export into a list the test polls; the metrics and
+logs services accept what the subsystem exports besides the spans and drop them, so no export fails with
+`UNIMPLEMENTED`. It listens on the OTLP port 4317 of the quickstart, so the endpoint baked into the bootable JAR by
+the packaging script reaches it; that port must be free, exactly as the port of the Docker collector would be.
+
+== jaxrs-client: two servers from one bootable JAR
+
+The quickstart is a Jakarta REST application that stores contacts in an in-memory repository. The example runs it on
+*TWO* bootable WildFly servers bootstrapped from the *same* bootable JAR - the second one extracted into its own
+install dir and running on a port offset - and asserts the quickstart's contact round trip against both, plus the
+independence of their repositories. This is the example that shows `@BootableExtensions` with more than one entry and
+`portOffset`:
+
+* *The two servers* - two `@BootableExtension` entries in one `@BootableExtensions` annotation: the same JAR twice,
+the first into `target/bootable-install-a` on the default ports (management 9990, HTTP 8080), the second into
+`target/bootable-install-b` with `portOffset = 100` (management 10090, HTTP 8180 - the offset shifts every socket
+binding). The runner starts and stops both around the tests, keyed by JAR + install dir + management port.
+* *The deployment* - the WAR deploys onto *both* servers, one CLI session per management port.
+* *The verification* - the contact flow of the quickstart's own ITs (add, fetch, delete, list, delete all) against
+each server, the two in-memory repositories staying independent, and the asynchronous flavor of its
+`AsyncContactsRestClientIT`.
+
+The layers are `cdi`, `web-server`, `jaxrs`, `deployment-scanner` and `management`.
+
+=== The integration test
+
+Only the parts that differ from the single-server pattern are shown; the contact-flow assertions are plain
+`HttpClient` calls with JSON bodies, in the test module.
+
+[source,java]
+----
+@BootableExtensions({
+        @BootableExtension(bootableJar = BOOTABLE_JAR, installDir = INSTALL_DIR_A, managementPort = MANAGEMENT_PORT_A, startupTimeout = 90, shutdownTimeout = 5),
+        @BootableExtension(bootableJar = BOOTABLE_JAR, installDir = INSTALL_DIR_B, managementPort = MANAGEMENT_PORT_B, portOffset = PORT_OFFSET_B, startupTimeout = 90, shutdownTimeout = 5) })
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+@DisplayName("jaxrs-client quickstart on two bootable servers bootstrapped from one JAR")
+class JaxRsClientTwoServersIT {
+
+    /** Relative to the module base dir, which is the surefire/failsafe working directory. */
+    static final String BOOTABLE_JAR = "target/jaxrs-client-harness-bootable.jar";
+
+    /** The two servers start from the same JAR; each gets its own install dir to extract into. */
+    static final String INSTALL_DIR_A = "target/bootable-install-a";
+    static final int MANAGEMENT_PORT_A = 9990;
+    static final String INSTALL_DIR_B = "target/bootable-install-b";
+    static final int MANAGEMENT_PORT_B = 10090;
+    /** The port offset of the second server: every socket binding shifts by it - HTTP 8080 becomes 8180. */
+    static final int PORT_OFFSET_B = 100;
+
+    /** The quickstart WAR the before-all deploys onto both servers; built by the sibling module of the aggregator. */
+    private static final String APP_WAR = "../jaxrs-client/target/jaxrs-client.war";
+
+    /** The contact resource of the quickstart, on the default HTTP port of each server. */
+    private static final String SERVER_A_CONTACTS = "http://localhost:8080/jaxrs-client/rest/contacts";
+    private static final String SERVER_B_CONTACTS = "http://localhost:8180/jaxrs-client/rest/contacts";
+
+    /**
+     * Deploys the quickstart WAR onto BOTH servers. The before-all opens one CLI session per management port - the
+     * injected {@link WildFlyCli} parameters belong to the test methods and to a single server, and this class works
+     * with two.
+     */
+    @BeforeAll
+    static void deployToBothServers() {
+        for (final var managementPort : new int[] { MANAGEMENT_PORT_A, MANAGEMENT_PORT_B }) {
+            try (final var cli = new WildFlyCli(managementPort)) {
+                // 'deploy' blocks until the deployment has started on the server it addresses.
+                cli.execute("deploy " + APP_WAR);
+            }
+        }
+    }
+
+    @Test
+    @Order(1)
+    @DisplayName("the contact round trip of the quickstart's IT runs on the first server")
+    void contactRoundTripOnServerA() throws Exception {
+        runContactsRoundTrip(SERVER_A_CONTACTS);
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("the same contact round trip runs on the second server, from the same bootable JAR")
+    void contactRoundTripOnServerB() throws Exception {
+        runContactsRoundTrip(SERVER_B_CONTACTS);
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("the two servers keep independent in-memory contact repositories")
+    void repositoriesAreIndependent() throws Exception {
+        // A contact created on the first server must not show up on the second one: the repository of the quickstart
+        // is a static field of the deployment, and each server carries its own copy of the deployment.
+        final var createdOnA = send("POST", SERVER_A_CONTACTS, CONTACT_JSON);
+        assertEquals(200, createdOnA.statusCode(), () -> "POST on server A responded with " + createdOnA.statusCode());
+        final var listOfB = send("GET", SERVER_B_CONTACTS, null);
+        assertEquals(200, listOfB.statusCode(), () -> "GET on server B responded with " + listOfB.statusCode());
+        assertEquals("[]", listOfB.body().trim(), () -> "server B sees the contact of server A: " + listOfB.body());
+        // Clean up both repositories again, so the following tests start from the empty state.
+        assertEquals(200, send("DELETE", SERVER_A_CONTACTS, null).statusCode());
+        assertEquals(200, send("DELETE", SERVER_B_CONTACTS, null).statusCode());
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("the asynchronous round trip of the quickstart's async IT runs on both servers")
+    void asyncRoundTripOnBothServers() throws Exception {
+        // The flavor the quickstart's AsyncContactsRestClientIT demonstrates: the request is sent asynchronously and
+        // its response picked up from the future - here with the JDK HttpClient, which answers sendAsync the same way.
+        try (final var client = HttpClient.newHttpClient()) {
+            final var onA = client.sendAsync(postRequest(SERVER_A_CONTACTS), HttpResponse.BodyHandlers.ofString());
+            final var onB = client.sendAsync(postRequest(SERVER_B_CONTACTS), HttpResponse.BodyHandlers.ofString());
+            final var responseA = onA.get(30, TimeUnit.SECONDS);
+            final var responseB = onB.get(30, TimeUnit.SECONDS);
+            assertEquals(200, responseA.statusCode(),
+                    () -> "async POST on server A responded with " + responseA.statusCode());
+            assertEquals(200, responseB.statusCode(),
+                    () -> "async POST on server B responded with " + responseB.statusCode());
+            // Both repositories were empty (the previous tests cleaned up), so the first contact of each server
+            // carries id=1 - and the two ids live in the two separate repositories, not in one shared one.
+            assertEquals("1", idOf(responseA.body()), "the async contact of server A should be persisted with Id=1!");
+            assertEquals("1", idOf(responseB.body()), "the async contact of server B should be persisted with Id=1!");
+        }
+        assertEquals(200, send("DELETE", SERVER_A_CONTACTS, null).statusCode());
+        assertEquals(200, send("DELETE", SERVER_B_CONTACTS, null).statusCode());
+    }
+
+    @Test
+    @Order(5)
+    @DisplayName("both servers carry the quickstart deployment in their management model")
+    void bothServersCarryTheDeployment() {
+        try (final var cliA = new WildFlyCli(MANAGEMENT_PORT_A);
+                final var cliB = new WildFlyCli(MANAGEMENT_PORT_B)) {
+            assertTrue(cliA.execute("ls /deployment").contains("jaxrs-client.war"),
+                    () -> "the management model of the first server does not list the quickstart WAR");
+            assertTrue(cliB.execute("ls /deployment").contains("jaxrs-client.war"),
+                    () -> "the management model of the second server does not list the quickstart WAR");
+        }
+    }
+
+    // runContactsRoundTrip(baseUrl), postRequest(url), send(method, url, body), idOf(json) - the contact flow of
+    // the quickstart's AbstractContactsRestClientIT against one server, and the JSON field readers of its responses;
+    // see the test module for the full source.
+}
+----
+
+== messaging-clustering-singleton: broker, delivery group and the singleton election together
+
+The quickstart is the helloworld-mdb application again, but its topic MDB is configured as a *clustered singleton*
+through the delivery group of its `jboss-ejb3.xml`. Its manual run needs the full `standalone.xml` server with the
+internal Artemis broker and `install-standalone.cli` against it - the script sets the cluster password and registers
+the mdb delivery group `my-mdb-delivery-group`; two servers then demonstrate that the delivery group lets exactly one
+of them consume the messages. The example replaces those steps, with one divergence and one documented limitation:
+
+* *The broker* - as in the helloworld example: the embedded Artemis broker of the test library, port 61616, queue and
+topic pre-created.
+* *The server configuration* - the layers now include `singleton-local` as well (the ServiceTargetFactory the
+clustered-singleton capability of the EJB3 subsystem needs); the replay adds the delivery group
+`/subsystem=ejb3/mdb-delivery-group=my-mdb-delivery-group:add(active=true)` to the connection factory and the defaults
+of the helloworld replay. The cluster-password operation of the script does not apply: it belongs to the
+`server=default` pod of the internal broker, which this single-node harness does not carry.
+* *The limitation* - the singleton behaviour of a delivery group shows itself across several servers of a cluster; this
+harness runs one server, so the test asserts the delivery group is registered and active in the management model and
+that the singleton-configured topic MDB consumes its messages.
+
+The layers are `cdi`, `web-server`, `deployment-scanner`, `management`, `ejb`, `singleton-local`,
+`messaging-activemq` and `remote-activemq`. The harness POM carries the Artemis test library like the helloworld
+example; the `@BeforeAll` is the helloworld replay plus the delivery group:
+
+[source,java]
+----
+@BeforeAll
+static void startBrokerThenConfigureAndDeploy() {
+    broker = new ArtemisTestBootableExtension();
+    final var config = new Properties();
+    config.setProperty(ArtemisTestBootableExtension.PORT_PROPERTY, BROKER_PORT);
+    config.setProperty(ArtemisTestBootableExtension.QUEUES_PROPERTY, QUEUE);
+    config.setProperty(ArtemisTestBootableExtension.TOPICS_PROPERTY, TOPIC);
+    broker.start(config);
+    try (final var cli = new WildFlyCli(MANAGEMENT_PORT)) {
+        // The clustered-singleton delivery group of the quickstart, as in install-standalone.cli: the topic MDB
+        // references it through its jboss-ejb3.xml, and it must be registered before the WAR deploys.
+        cli.execute("/subsystem=ejb3/mdb-delivery-group=my-mdb-delivery-group:add(active=true)");
+        // The pooled connection factory to the broker: the artemis connector of the provisioned server,
+        // enable-amq1-prefix=false so the destination names of the quickstart resolve against the broker as they
+        // are.
+        cli.execute("/subsystem=messaging-activemq/pooled-connection-factory=RemoteConnectionFactory:add("
+                + "connectors=[artemis],"
+                + "entries=[java:jboss/RemoteConnectionFactory,java:jboss/exported/jms/RemoteConnectionFactory],"
+                + "enable-amq1-prefix=false,user=admin,password=admin)");
+        // The resource adapter of the EJBs and the default JMS connection factory are both the factory.
+        cli.execute(
+                "/subsystem=ejb3:write-attribute(name=default-resource-adapter-name,value=RemoteConnectionFactory)");
+        cli.execute(
+                "/subsystem=ee/service=default-bindings:write-attribute(name=jms-connection-factory,value=java:jboss/RemoteConnectionFactory)");
+        // The quickstart WAR deploys last, so its message-driven beans activate against the broker that is
+        // already up and the delivery group that is already registered.
+        cli.execute("deploy " + APP_WAR);
+    }
+}
+----
+
+and the test adds the management-model assertion the delivery group deserves:
+
+[source,java]
+----
+@Test
+@Order(3)
+@DisplayName("the clustered-singleton delivery group of the quickstart is registered and active on the server")
+void deliveryGroupIsRegistered(WildFlyCli cli) {
+    final var model = cli
+            .execute("/subsystem=ejb3/mdb-delivery-group=my-mdb-delivery-group:read-attribute(name=active)");
+    assertTrue(model.contains("\"result\" => true"),
+            () -> "the delivery group is not active in the management model: " + model);
+}
+----
+
+== The recipe behind the examples
+
+Every example above is one instance of the recipe this repository follows when a quickstart is migrated:
+
+. Copy the quickstart sources *unchanged* into the application module; leave its own ITs out - the example test
+replaces them.
+. Add the harness module: the `wildfly-maven-plugin` provisioning with the *minimal* layer set the quickstart needs
+(the link:galleon-layers.html[Galleon layers cheat sheet] maps what a layer provides; `management` is always required),
+and failsafe for the `*IT`.
+. Replace every manual step of the quickstart's README or CLI script exactly once: the layers where a layer provides
+it, a packaging script where the configuration is not hot-updatable, a `WildFlyCli` replay where the script is
+operations against a running server, a test resource library where the manual step is another server (broker,
+collector, database, ...).
+. Deploy the application archive with `cli.execute("deploy ...")` and assert the way the quickstart's own README
+tells a human to verify it: the HTTP responses, the server log, the management model.
+
+The `template/` directory of `test-bootable-examples` carries the copy-paste starting point of the module layout, the
+three POMs and the `*IT` skeleton.
