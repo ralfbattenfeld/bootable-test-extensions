@@ -20,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Properties;
+import org.apache.activemq.artemis.api.core.SimpleString;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -94,6 +95,13 @@ class HelloWorldMdbRemoteBrokerIT {
     /** How long a message-driven bean may take to consume the messages of a test. */
     private static final Duration CONSUMPTION_TIMEOUT = Duration.ofSeconds(30);
 
+    /**
+     * How long the topic round trip as a whole may take: a topic message reaches only the subscriptions that exist when
+     * it is published, so the test waits for the subscription of the topic MDB and republishes while the consumed line
+     * does not show up - see {@link #topicRoundTrip()}.
+     */
+    private static final Duration TOPIC_ROUND_TRIP_TIMEOUT = Duration.ofSeconds(90);
+
     /** The embedded broker of this test JVM - started before the deployment, stopped after the tests. */
     private static ArtemisTestBootableExtension broker;
 
@@ -148,17 +156,40 @@ class HelloWorldMdbRemoteBrokerIT {
         // The response lines of the quickstart's BasicRuntimeIT: the five messages the servlet sent.
         assertTrue(body.contains("Message (4): This is message 5"), () -> "unexpected servlet response: " + body);
         // What the quickstart leaves to the server log: the MDB of the queue consumed the messages. The messages of
-        // one queue are consumed in order, so the fifth line proves all five arrived.
-        awaitLogEntry("Received Message from queue: This is message 5");
+        // one queue are consumed in order, so the fifth line proves all five arrived. Unlike a topic, a queue holds
+        // its messages until a consumer takes them, so one GET is enough here.
+        if (!awaitLogEntry("Received Message from queue: This is message 5", CONSUMPTION_TIMEOUT)) {
+            fail("the server did not log 'Received Message from queue: This is message 5' within "
+                    + CONSUMPTION_TIMEOUT.toSeconds() + " s; " + SERVER_LOG + " ends with: " + logTail());
+        }
     }
 
     @Test
     @Order(2)
     @DisplayName("the servlet sends five messages to the topic and the MDB consumes them")
     void topicRoundTrip() throws Exception {
-        final var body = get("/HelloWorldMDBServletClient?topic");
-        assertTrue(body.contains("Message (4): This is message 5"), () -> "unexpected servlet response: " + body);
-        awaitLogEntry("Received Message from topic: This is message 5");
+        // A topic delivers a message only to the subscriptions that exist when it is published: the subscription of
+        // the topic MDB is non-durable (clientID=null, durable=false) and the broker of this test keeps nothing on
+        // disk, so a message published before the subscription is bound on the broker is lost for good - the MDB
+        // activation still in flight, or the resource adapter reconnecting after a dropped connection, silently
+        // swallows the messages of one GET (this is what made the first version of this test flaky: the log of a
+        // failing run ends with the resource adapter reconnecting right at the timeout). The test therefore waits
+        // for the subscription on the broker - which runs in this JVM and can be queried - before it publishes, and
+        // hits the servlet again while the consumed line does not show up, the way a person running the quickstart
+        // by hand refreshes the page and reads the log.
+        final var deadline = System.nanoTime() + TOPIC_ROUND_TRIP_TIMEOUT.toNanos();
+        while (System.nanoTime() < deadline) {
+            if (!awaitTopicSubscription(deadline)) {
+                break;
+            }
+            final var body = get("/HelloWorldMDBServletClient?topic");
+            assertTrue(body.contains("Message (4): This is message 5"), () -> "unexpected servlet response: " + body);
+            if (awaitLogEntry("Received Message from topic: This is message 5", CONSUMPTION_TIMEOUT)) {
+                return;
+            }
+        }
+        fail("the topic MDB did not log 'Received Message from topic: This is message 5' within "
+                + TOPIC_ROUND_TRIP_TIMEOUT.toSeconds() + " s; " + SERVER_LOG + " ends with: " + logTail());
     }
 
     @Test
@@ -180,21 +211,44 @@ class HelloWorldMdbRemoteBrokerIT {
     }
 
     /**
-     * Polls the server log until the entry of a consumed message shows up in it, and fails the test with the tail of
-     * the log when the consumption did not happen in time. The log is the only place the quickstart reports its MDB
-     * consumption, so the test reads it the way a person running the quickstart by hand would.
+     * Polls the server log until the entry of a consumed message shows up in it, and reports whether it did within the
+     * timeout. The log is the only place the quickstart reports its MDB consumption, so the test reads it the way a
+     * person running the quickstart by hand would.
      */
-    private static void awaitLogEntry(final String entry) throws IOException, InterruptedException {
-        final var deadline = System.nanoTime() + CONSUMPTION_TIMEOUT.toNanos();
-        var log = "";
+    private static boolean awaitLogEntry(final String entry, final Duration timeout)
+            throws IOException, InterruptedException {
+        final var deadline = System.nanoTime() + timeout.toNanos();
         while (System.nanoTime() < deadline) {
-            log = Files.readString(SERVER_LOG);
-            if (log.contains(entry)) {
-                return;
+            if (Files.readString(SERVER_LOG).contains(entry)) {
+                return true;
             }
             Thread.sleep(250);
         }
-        fail("the server did not log '" + entry + "' within " + CONSUMPTION_TIMEOUT.toSeconds() + " s; " + SERVER_LOG
-                + " ends with: " + log.substring(Math.max(0, log.length() - 500)));
+        return false;
+    }
+
+    /**
+     * Polls the broker of this JVM - the test and the broker share it - until the topic address carries at least one
+     * binding: the non-durable subscription the activation of the topic MDB creates when it registers its consumer.
+     * Until that binding exists, a message published to the topic is delivered to nobody and dropped.
+     */
+    private static boolean awaitTopicSubscription(final long deadlineNanos) throws InterruptedException {
+        while (System.nanoTime() < deadlineNanos) {
+            try {
+                if (!broker.broker().bindingQuery(SimpleString.of(TOPIC)).getQueueNames().isEmpty()) {
+                    return true;
+                }
+            } catch (final Exception ex) {
+                throw new IllegalStateException("cannot query the bindings of the broker for the topic " + TOPIC, ex);
+            }
+            Thread.sleep(250);
+        }
+        return false;
+    }
+
+    /** The tail of the server log, what a failing assertion shows of the log. */
+    private static String logTail() throws IOException {
+        final var log = Files.readString(SERVER_LOG);
+        return log.substring(Math.max(0, log.length() - 500));
     }
 }

@@ -203,7 +203,7 @@ connected server and returns everything the command printed as a `String`:
 
 [source,java]
 ----
-final var output = cli.execute("ls /deployment");          // "test-bootable-extension-runtime-1.0.0-SNAPSHOT.jar ..."
+final var output = cli.execute("ls /deployment");          // "test-bootable-extension-runtime-0.0.1.jar ..."
 final var state = cli.execute(":read-attribute(name=server-state result)");
 ----
 

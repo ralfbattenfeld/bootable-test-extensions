@@ -148,7 +148,7 @@ Declare the versions of the extension and of the WildFly / Jakarta EE stack once
         <dependency>
             <groupId>io.github.ralfbattenfeld</groupId>
             <artifactId>test-bootable-extension-bom</artifactId>
-            <version>1.0.0-SNAPSHOT</version>
+            <version>0.0.1</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>
