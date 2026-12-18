@@ -1,0 +1,645 @@
+= Library Extensions Guide
+Ralf Battenfeld
+::toc: left
+::toclevels: 3
+::sectanchors:
+::sectnums:
+::source-highlighter: highlight.js
+::icons: font
+
+This is the reference of every library module of `test-bootable-extension-libraries`: what the library starts, how a
+deployment declares it, the configuration properties it reads, and the endpoints and clients its bean hands out.
+
+Every library is a plain JAR that carries one `@ApplicationScoped` CDI bean implementing `ITestBootableExtension` of
+the core module. The bean is a bean of the deployment like any other: `TestBootableCdiExtension` of the
+`test-bootable-extension-cdi` module discovers every bean of the deployment that implements the interface when the
+container is validated, calls `start(Properties)` on each of them, and calls `stop()` on every started bean when the
+deployment shuts down, in the reverse of the start order. A test never starts a broker, a database or a stub itself -
+the lifecycle of the deployment is the lifecycle of the resource.
+
+The general mechanism - how the configuration `Properties` are collected from the system properties of the server JVM
+(under the `test.bootable.` prefix and once more with the prefix stripped), the `test.bootable.config.file` override,
+and the marker file that survives a server shutdown - is documented in the
+link:user-guide.html[User Guide]; this page assumes it and repeats only what each library needs. For the path from a
+Maven project to the first test on a bootable JAR, see the link:getting-started.html[Getting Started guide].
+
+Import the BOM so the versions of the modules and of the servers they embed are declared once (see the
+link:index.html[main documentation page]); the library artifacts below then carry no `<version>` of their own.
+
+== The libraries at a glance
+
+[cols="1,2,2",options="header"]
+|===
+| Library | Artifact | What it starts
+
+| ActiveMQ broker (JMS) | `test-bootable-library-activemq` | An embedded Apache ActiveMQ 6 broker with a TCP transport connector.
+| Artemis broker (JMS) | `test-bootable-library-artemis` | An embedded Apache Artemis broker with a Netty acceptor.
+| Apache Derby database | `test-bootable-library-derby` | An Apache Derby database behind its DRDA network server.
+| H2 database | `test-bootable-library-h2` | The H2 database engine with a real TCP server.
+| Kafka broker (KRaft) | `test-bootable-library-kafka` | A single-node Kafka broker in KRaft mode, no ZooKeeper.
+| Kafka chaos proxy (ToxiProxy) | `test-bootable-library-kafka-toxiproxy` | A ToxiProxy in front of the Kafka broker of the deployment.
+| LDAP directory | `test-bootable-library-ldap` | An in-memory UnboundID directory server.
+| MongoDB database | `test-bootable-library-mongo` | A real mongod binary the library downloads and runs.
+| MockWebServer HTTP stub | `test-bootable-library-mockwebserver` | An OkHttp MockWebServer: queued responses, recorded requests.
+| OAuth2 / OpenID Connect provider | `test-bootable-library-oauth2` | A mock OAuth2 / OIDC provider with issuer, discovery and token endpoints.
+| OpenTelemetry span pipeline | `test-bootable-library-opentelemetry` | An in-memory telemetry pipeline that records the spans of the deployment.
+| Redis server | `test-bootable-library-redis` | A Redis-protocol server (jedis-mock) on a real port.
+| WireMock HTTP stub | `test-bootable-library-wiremock` | A WireMock stub server on Jetty.
+|===
+
+Every library listens on port `0` by default - the operating system picks a free port - and every bean reports the
+endpoint it bound, so a test never assumes a port and two builds never collide on one. Every `start()` and `stop()`
+writes a line to the log and, when the configuration names `test.bootable.marker.file`, appends that line to the file;
+each section below names the markers of its library.
+
+== ActiveMQ broker (JMS)
+
+An embedded Apache ActiveMQ broker (6.4.x): a `BrokerService` with a TCP transport connector, in the JVM that carries
+the library. It needs no external process and no container, but the endpoint is a JMS one: the deployment talks to it
+with `ActiveMQConnectionFactory`, a `Connection`, producers and consumers - queues and topics included.
+
+The broker is non-persistent: no journal, no data directory - the messages of a test live with the test, and a shut
+down broker takes them with it. The fixture destinations of `activemq.queues` and `activemq.topics` are created by the
+broker as part of its start-up, so the first send of the first test finds them.
+
+[source,xml]
+----
+<dependency>
+    <groupId>io.github.ralfbattenfeld</groupId>
+    <artifactId>test-bootable-library-activemq</artifactId>
+</dependency>
+----
+
+[cols="1,3",options="header"]
+|===
+| Property (with the `test.bootable.` prefix) | Meaning
+
+| `activemq.port` | Port of the transport connector; `0` (default) lets the operating system pick one; read the bound
+port back with `getListenPort()`.
+| `activemq.address` | Host of the connector and of the reported broker URL; `127.0.0.1` by default.
+| `activemq.name` | Broker name; `test-bootable-activemq` by default.
+| `activemq.queues` | Queue names, separated by `,`, created by the broker on start.
+| `activemq.topics` | Topic names, separated by `,`, created by the broker on start.
+|===
+
+Configure it the same way as the other libraries, e.g.
+`@BootableExtension(jvmArgs = "-Dtest.bootable.activemq.queues=orders,shipments")`, and inject the bean of the
+deployment to talk to the broker:
+
+[source,java]
+----
+@Inject
+ActiveMQTestBootableExtension activeMQ;
+
+@Test
+void deploymentSendsToTheQueueOfTheBroker() throws Exception {
+    activeMQ.send("orders", "order-1");
+    final var message = activeMQ.receive("orders", 10_000);
+    assertEquals("order-1", message.getText());
+}
+----
+
+The injected bean reports the endpoint a client of the deployment uses - `brokerUrl()` (`tcp://127.0.0.1:<port>`) -
+hands out the JMS side of the broker: `connectionFactory()`, a started `connection()`, and the one-liners `send(queue,
+body)`, `publish(topic, body)` and `receive(queue, timeoutMillis)`. A client of the deployment builds its own connection
+from `brokerUrl()` exactly as it would against a broker of its own.
+
+Marker file lines: `TEST-BOOTABLE-ACTIVEMQ-STARTED` / `TEST-BOOTABLE-ACTIVEMQ-STOPPED`.
+
+== Artemis broker (JMS)
+
+An embedded Apache Artemis broker (2.57.x): an `EmbeddedActiveMQ` server with a Netty acceptor, in the JVM that carries
+the library. Like the ActiveMQ library it needs no external process and no container, but the endpoint is a JMS one:
+the deployment talks to it with an `ActiveMQConnectionFactory` of the `artemis-jakarta-client` JAR, a `Connection`,
+producers and consumers - queues and topics included.
+
+The broker is non-persistent: no journal, no data directory - the messages of a test live with the test, and a shut
+down broker takes them with it. The fixture addresses of `artemis.queues` and `artemis.topics` are bound by the broker
+as part of its start-up - `ANYCAST` for the queues, `MULTICAST` for the topics - so the queues and subscriptions
+Artemis creates on first use land on the routing type of the fixture.
+
+[source,xml]
+----
+<dependency>
+    <groupId>io.github.ralfbattenfeld</groupId>
+    <artifactId>test-bootable-library-artemis</artifactId>
+</dependency>
+----
+
+[cols="1,3",options="header"]
+|===
+| Property (with the `test.bootable.` prefix) | Meaning
+
+| `artemis.port` | Port of the acceptor; `0` (default) lets the operating system pick one; read the bound port back
+with `getListenPort()`.
+| `artemis.address` | Host of the acceptor and of the reported broker URL; `127.0.0.1` by default.
+| `artemis.name` | Broker name; `test-bootable-artemis` by default.
+| `artemis.queues` | Queue names, separated by `,`, bound by the broker on start.
+| `artemis.topics` | Topic names, separated by `,`, bound by the broker on start.
+|===
+
+Configure it the same way as the other libraries, e.g.
+`@BootableExtension(jvmArgs = "-Dtest.bootable.artemis.queues=orders,shipments")`, and inject the bean of the
+deployment to talk to the broker:
+
+[source,java]
+----
+@Inject
+ArtemisTestBootableExtension artemis;
+
+@Test
+void deploymentSendsToTheQueueOfTheBroker() throws Exception {
+    artemis.send("orders", "order-1");
+    final var message = artemis.receive("orders", 10_000);
+    assertEquals("order-1", message.getText());
+}
+----
+
+The injected bean reports the endpoint a client of the deployment uses - `brokerUrl()` (`tcp://127.0.0.1:<port>`) -
+hands out the JMS side of the broker: `connectionFactory()`, a started `connection()`, and the one-liners `send(queue,
+body)`, `publish(topic, body)` and `receive(queue, timeoutMillis)`. Beyond that it exposes the broker itself -
+`broker()` (the `ActiveMQServer`, e.g. for a `bindingQuery` that waits for a topic subscription), `getBrokerName()`,
+`getQueues()` and `getTopics()`. A client of the deployment builds its own connection from `brokerUrl()` exactly as it
+would against a broker of its own.
+
+Marker file lines: `TEST-BOOTABLE-ARTEMIS-STARTED` / `TEST-BOOTABLE-ARTEMIS-STOPPED`.
+
+NOTE: The `helloworld-mdb` example of this repository
+(`test-bootable-examples/test-bootable-example-helloworld-mdb`) runs the quickstart against an embedded Artemis broker
+the test starts in its own JVM - the broker is a test resource library there, not a bean of the deployment, because the
+quickstart talks to the broker over the `remote-activemq` connector of the server.
+
+== Apache Derby database
+
+An Apache Derby database behind its DRDA network server: the extension starts a real `NetworkServerControl` in the
+server JVM, opens the database over the network URL, applies the fixture of `derby.initSql` and shuts the database down
+again on shutdown - the JDBC driver, the credentials and the query of a test are all real, exactly as with the H2
+library.
+
+[source,xml]
+----
+<dependency>
+    <groupId>io.github.ralfbattenfeld</groupId>
+    <artifactId>test-bootable-library-derby</artifactId>
+</dependency>
+----
+
+[cols="1,3",options="header"]
+|===
+| Property (with the `test.bootable.` prefix) | Meaning
+
+| `derby.port` | Port to listen on; `0` (default) lets the extension pick a free one - read it back with
+`getListenPort()`, the DRDA server does not report the port of a `0` listener itself.
+| `derby.address` | Address the server binds and the JDBC URLs of the extension report; `127.0.0.1` by default.
+| `derby.databasesDir` | Directory the database directories live in, and where the server resolves the database name
+against; `target/derby` by default.
+| `derby.database` | Name of the database directory, and the name clients use in their JDBC URL; `test-bootable` by
+default.
+| `derby.user` / `derby.password` | Credentials of the database; `app` / `app` by default.
+| `derby.initSql` | SQL statements, separated by `;`, executed on the database before `start()` returns.
+|===
+
+The injected bean hands out connections - `connect()` connects over the network URL as the configured user - and
+reports the endpoint of the database: `jdbcUrl()` (`jdbc:derby://127.0.0.1:<port>/<database>`), `serverUrl()`,
+`getListenPort()` and `getDatabaseDir()`.
+
+NOTE: Derby takes one row per `INSERT`, unlike H2: a fixture with two rows is three statements
+(`create table ...; insert ...; insert ...`).
+
+Marker file lines: `TEST-BOOTABLE-DERBY-STARTED` / `TEST-BOOTABLE-DERBY-STOPPED`.
+
+== H2 database
+
+The H2 database engine with a real TCP server: the deployment gets a database on a real port that any JDBC client -
+including a connection pool of the deployment - can reach over the network URL.
+
+[source,xml]
+----
+<dependency>
+    <groupId>io.github.ralfbattenfeld</groupId>
+    <artifactId>test-bootable-library-h2</artifactId>
+</dependency>
+----
+
+[cols="1,3",options="header"]
+|===
+| Property (with the `test.bootable.` prefix) | Meaning
+
+| `h2.port` | Port to listen on; `0` (default) lets the operating system pick one.
+| `h2.address` | Address the JDBC URLs of the extension report; `127.0.0.1` by default.
+| `h2.baseDir` | Directory the database files live in; `target/h2` by default.
+| `h2.database` | Name of the database, and the name clients use in their JDBC URL; `test-bootable` by default.
+| `h2.user` / `h2.password` | Credentials of the database; `sa` / `sa` by default.
+| `h2.initSql` | SQL statements, separated by `;`, executed on start.
+| `h2.ifNotExists` | Only create the database when it does not exist yet.
+|===
+
+The injected bean reports the endpoint of the database - `jdbcUrl()` (the TCP URL), `tcpUrl()`, `embeddedUrl()`,
+`getListenPort()` and `getBaseDir()` - and hands out the engine and a connection as the configured user
+(`server()`, `connect()`).
+
+Marker file lines: `TEST-BOOTABLE-H2-STARTED` / `TEST-BOOTABLE-H2-STOPPED`.
+
+== Kafka broker (KRaft)
+
+A Kafka broker in KRaft mode, no ZooKeeper: a single node that formats its own storage on first start and serves the
+Kafka protocol on a real port. The extension runs the broker in-process (the composable broker of the Kafka server
+artifacts), so a test of a producer or a consumer needs nothing installed.
+
+[source,xml]
+----
+<dependency>
+    <groupId>io.github.ralfbattenfeld</groupId>
+    <artifactId>test-bootable-library-kafka</artifactId>
+</dependency>
+----
+
+[cols="1,3",options="header"]
+|===
+| Property (with the `test.bootable.` prefix) | Meaning
+
+| `kafka.port` | Client port; `0` (default) lets the operating system pick one.
+| `kafka.controllerPort` | Controller (Raft) port.
+| `kafka.address` | Host of both listeners and of the reported bootstrap servers.
+| `kafka.nodeId` | Node id of the single node, used as its broker id as well.
+| `kafka.clusterId` | Cluster id the storage gets when the extension formats it.
+| `kafka.baseDir` | Directory of the log directories of the node.
+| `kafka.topics` | Topic names, separated by `,`, created and led by the broker on start.
+| `kafka.autoCreateTopics` | `auto.create.topics.enable`; `true` by default.
+| `kafka.brokerConfig` | Additional broker settings as `key=value;` pairs.
+| `kafka.configFile` | A broker properties file the settings are read from.
+|===
+
+The injected bean reports the endpoint a client of the deployment uses - `bootstrapServers()` (and `url()` /
+`controllerUrl()` for the two listeners) - builds the clients of the deployment (`producer()`,
+`consumer(groupId, topics...)`, `admin()`, and the `clientProperties()` / `producerProperties()` /
+`consumerProperties(groupId)` property maps), and exposes the broker and its state for assertions: `broker()`,
+`getTopics()`, `getListenPort()`, `getLogsDir()`, `getClusterId()`.
+
+Marker file lines: `TEST-BOOTABLE-KAFKA-STARTED` / `TEST-BOOTABLE-KAFKA-STOPPED`.
+
+== Kafka chaos proxy (ToxiProxy)
+
+Chaos testing of the Kafka broker of the deployment: the library puts a
+https://github.com/Shopify/toxiproxy[ToxiProxy] in front of the broker, so a test can cut, slow down, throttle or
+otherwise poison the traffic of its producers and consumers on purpose. The proxy is driven through the pure Java
+client `eu.rekawek.toxiproxy:toxiproxy-java`, which talks the HTTP API of a ToxiProxy server - the Go binary of the
+ToxiProxy project: name it with `toxiproxy.executable` and the extension starts and stops it with the deployment, or
+run a server where `toxiproxy.host:toxiproxy.port` says.
+
+The upstream of the proxy is the broker of the deployment: the extension injects the `KafkaTestBootableExtension`
+bean of the same deployment - the CDI extension starts it first - and forwards to the endpoint it reports.
+`toxiproxy.upstream` names an explicit `host:port` instead.
+
+[source,xml]
+----
+<dependency>
+    <groupId>io.github.ralfbattenfeld</groupId>
+    <artifactId>test-bootable-library-kafka-toxiproxy</artifactId>
+</dependency>
+----
+
+[cols="1,3",options="header"]
+|===
+| Property | Meaning
+
+| `toxiproxy.host` | Host of the ToxiProxy server API; `127.0.0.1` by default.
+| `toxiproxy.port` | Port of the ToxiProxy server API; `8474` by default.
+| `toxiproxy.executable` | Optional path of a `toxiproxy-server` binary; when set and no server answers on the API
+address, the extension starts one and stops it again on shutdown.
+| `toxiproxy.proxyName` | Name of the proxy in front of the broker; `kafka` by default. A proxy of that name that
+already exists on the server is reused, not replaced - and not deleted by the extension on shutdown.
+| `toxiproxy.upstream` | Explicit `host:port` upstream; without it the endpoint of the injected Kafka extension bean
+is the upstream.
+| `toxiproxy.listenHost` | Host the proxy listens on; `127.0.0.1` by default.
+| `toxiproxy.listenPort` | Port the proxy listens on; `0` (default) lets the ToxiProxy server pick a free one.
+|===
+
+The keys carry no `test.bootable.` prefix of their own - they arrive under their own names, and once more with the
+prefix stripped, like every other configuration key of this project.
+
+The injected bean reports the endpoint a chaotic client uses - `bootstrapServers()`, the listen endpoint of the proxy -
+hands out the client itself - `proxy()` and `getProxyName()` - and builds the clients of the deployment:
+`producer()`, `consumer(groupId, topics...)`, `admin()`, `clientProperties()`, `producerProperties()` and
+`consumerProperties(groupId)`. The toxics are one call away:
+`proxy().toxics().latency("slow", ToxicDirection.DOWNSTREAM, 500)`, `proxy().disable()`, `proxy().enable()`.
+
+NOTE: The data plane only flows through the proxy when the broker advertises its endpoint: a Kafka client takes the
+bootstrap endpoint from `bootstrap.servers`, but every further connection goes to the endpoint the broker's metadata
+names - the `advertised.listeners` entry of its listener. A test that wants its produce and consume transactions to see
+the toxics therefore pairs a fixed `toxiproxy.listenPort` with an `advertised.listeners` on that port:
+
+[source]
+----
+-Dtest.bootable.kafka.port=19092
+-Dtest.bootable.kafka.brokerConfig=advertised.listeners=PLAINTEXT://127.0.0.1:19093
+-Dtest.bootable.toxiproxy.listenPort=19093
+----
+
+and points its clients at the `bootstrapServers()` of the chaos extension instead of at the broker. A deployment with
+that pairing starts no fixture topics on the Kafka extension: that extension starts before the proxy exists, and the
+admin client its fixture topics are created with would follow the advertised endpoint to a port nothing listens on
+yet - create the topics through the proxy instead. Without the pairing the proxy still chaoses the bootstrap connection
+itself, which is what a test of a client's reconnect and retry behaviour needs.
+
+Marker file lines: `TEST-BOOTABLE-KAFKA-TOXIPROXY-STARTED` / `TEST-BOOTABLE-KAFKA-TOXIPROXY-STOPPED`.
+
+== LDAP directory
+
+An in-memory directory server (UnboundID, `com.unboundid.ldap.sdk.InMemoryDirectoryServer`): the deployment gets a
+real LDAP endpoint on a real port, with the entries of an LDIF file loaded on start - no installation, no external
+process.
+
+[source,xml]
+----
+<dependency>
+    <groupId>io.github.ralfbattenfeld</groupId>
+    <artifactId>test-bootable-library-ldap</artifactId>
+</dependency>
+----
+
+[cols="1,3",options="header"]
+|===
+| Property (with the `test.bootable.` prefix) | Meaning
+
+| `ldap.port` | Port to listen on; `0` (default) lets the operating system pick one.
+| `ldap.baseDn` | Base DN of the directory.
+| `ldap.bindDn` | Bind DN the tests use.
+| `ldap.bindPassword` | Password of `ldap.bindDn`.
+| `ldap.ldif` | LDIF file loaded into the directory on start.
+|===
+
+The injected bean reports the endpoint of the directory - `url()` (`ldap://<host>:<port>`), `getListenPort()`,
+`getListenAddress()`, `getBaseDn()` - and hands out the server itself (`directoryServer()`, e.g. for `add()` /
+`addEntries()` of fixture data) plus a connected LDAP client: `connect()` opens an `LDAPConnection` bound as the
+configured bind DN - the caller closes it. A deployment that authenticates against LDAP configures its connection
+factory with the same endpoint and credentials the bean reports.
+
+Marker file lines: `TEST-BOOTABLE-LDAP-STARTED` / `TEST-BOOTABLE-LDAP-STOPPED`.
+
+== MongoDB database
+
+An embedded MongoDB database (de.flapdoodle.embed.mongo 5.x): on first start the library downloads the mongod binary
+of the configured version into a local cache and runs it as a child process, so the deployment gets a real database
+server on a real port, with nothing installed.
+
+[source,xml]
+----
+<dependency>
+    <groupId>io.github.ralfbattenfeld</groupId>
+    <artifactId>test-bootable-library-mongo</artifactId>
+</dependency>
+----
+
+[cols="1,3",options="header"]
+|===
+| Property (with the `test.bootable.` prefix) | Meaning
+
+| `mongo.port` | Port to listen on; `0` (default) lets the extension pick a free one; read the bound port back
+with `getListenPort()`.
+| `mongo.version` | The mongod version to run, the constant name of `Version.Main` (e.g. `V8_0`); the default is
+`V8_0`. The binary of the version is downloaded into a local cache on first start.
+|===
+
+The server starts empty - a database without collections until a client creates them - so a test stores what the
+deployment stores through a client of the connection string the injected bean reports. The library itself does not
+carry the MongoDB driver (it is an optional dependency of the embed artifact), so a deployment that stores data
+declares `org.mongodb:mongodb-driver-sync` itself - the BOM manages its version:
+
+[source,java]
+----
+@Inject
+MongoTestBootableExtension mongo;
+
+@Test
+void deploymentStoresDataInTheDatabaseOfTheDeployment() {
+    try (var client = MongoClients.create(mongo.connectionString())) {
+        client.getDatabase("inventory").getCollection("books")
+                .insertOne(new Document("title", "Bootable in Action"));
+        // ... and reads it back over the wire protocol, exactly like any other MongoDB client
+    }
+}
+----
+
+The injected bean reports the endpoint a client of the deployment uses - `connectionString()`
+(`mongodb://localhost:<port>`), derived from the port the extension picked when no port is configured.
+
+Marker file lines: `TEST-BOOTABLE-MONGO-STARTED` / `TEST-BOOTABLE-MONGO-STOPPED`.
+
+NOTE: The mongod binary of MongoDB 8.0 is linked against OpenSSL 3. On a machine whose system OpenSSL is a newer
+major version (the shared libraries `libssl.so.3` / `libcrypto.so.3` are then missing), mongod fails to start; make
+the OpenSSL 3 libraries available to the build (e.g. via `LD_LIBRARY_PATH` pointing at an extracted OpenSSL 3) or
+run the MongoDB tests on a machine that ships them.
+
+== MockWebServer HTTP stub
+
+An OkHttp https://square.github.io/okhttp/testing/[MockWebServer]: an in-process HTTP stub server on a real port, with
+no external process and nothing to install. A deployment that calls a third party over HTTP gets that URL as its base
+URL, the responses are queued before the deployment runs, and the requests the deployment made are recorded - the test
+reads them back after the fact instead of guessing from a log.
+
+[source,xml]
+----
+<dependency>
+    <groupId>io.github.ralfbattenfeld</groupId>
+    <artifactId>test-bootable-library-mockwebserver</artifactId>
+</dependency>
+----
+
+NOTE: This module is not managed by the BOM yet - declare a `<version>` for it until the next release adds it.
+
+[cols="1,3",options="header"]
+|===
+| Property (with the `test.bootable.` prefix) | Meaning
+
+| `mockwebserver.port` | Port to listen on; `0` (default) lets the operating system pick one; read it back with
+`getListenPort()`.
+|===
+
+**Unstubbed requests are answered, not waited for.** MockWebServer serves the queued response of a request and blocks
+while its queue is empty, which for a server that lives as long as a deployment would leave the caller of an unstubbed
+request hanging. The extension therefore installs a dispatcher that fails fast: a request without a queued response is
+answered with `404`. Queue a response with `enqueue(...)` for the requests a test cares about:
+
+[source,java]
+----
+@Inject
+MockWebServerTestBootableExtension stub;
+
+@Test
+void deploymentCallsTheStubAndTheTestReadsTheRequest() {
+    stub.enqueue(new MockResponse.Builder().setBody("{\"available\":true}").build());
+    // the code under test of the deployment calls stub.baseUrl() + "/inventory/books" and gets the queued answer;
+    // the request the deployment sent is recorded:
+    final RecordedRequest request = stub.takeRequest();
+    assertEquals("/inventory/books", request.getPath());
+}
+----
+
+The injected bean reports the endpoint a client of the deployment uses - `baseUrl()` and `url(path)` - hands out the
+server itself (`mockWebServer()`), and records what arrived: `enqueue(MockResponse)` queues the answer of the next
+request, `takeRequest()` returns the next recorded request (blocking while none arrived), `getRequestCount()` counts
+them.
+
+Marker file lines: `TEST-BOOTABLE-MOCKWEBSERVER-STARTED` / `TEST-BOOTABLE-MOCKWEBSERVER-STOPPED`.
+
+== OAuth2 / OpenID Connect provider
+
+A mock OAuth2 / OIDC provider (Jetty + Nimbus JOSE + JWT, `mock-oauth2-server`): the deployment gets a real issuer with
+the discovery and token endpoints of the protocol on a real port - a deployment that validates JWTs configures the
+issuer URL of this provider and the test gets tokens signed by it.
+
+[source,xml]
+----
+<dependency>
+    <groupId>io.github.ralfbattenfeld</groupId>
+    <artifactId>test-bootable-library-oauth2</artifactId>
+</dependency>
+----
+
+[cols="1,3",options="header"]
+|===
+| Property (with the `test.bootable.` prefix) | Meaning
+
+| `oauth2.port` | Port to listen on; `0` (default) lets the operating system pick one.
+| `oauth2.issuerId` | Issuer id served by the provider; `default` when unset.
+|===
+
+The injected bean reports the endpoints a deployment needs - `issuerUrl()` (the `issuer` claim a deployment validates),
+`wellKnownUrl()` (`/.well-known/openid-configuration`, the discovery document) and `tokenUrl()` (`/token`) - all
+derived from the port the operating system picked, plus `getIssuerId()` and the server itself (`oauth2Server()`) for
+what the endpoints do not cover.
+
+Marker file lines: `TEST-BOOTABLE-OAUTH2-STARTED` / `TEST-BOOTABLE-OAUTH2-STOPPED`.
+
+== OpenTelemetry span pipeline
+
+An in-memory telemetry pipeline (the OpenTelemetry testing SDK): `start()` builds an `SdkTracerProvider` exporting
+into an `InMemorySpanExporter`, wrapped in an `OpenTelemetrySdk`, and installs it as the global OpenTelemetry - every
+span the deployment records, through `GlobalOpenTelemetry`, is exported into memory, and the test reads the recorded
+spans back from the bean after the fact instead of standing up an exporter, a collector or an assertion library of its
+own. The provider exports with a `SimpleSpanProcessor`, which hands a span to the exporter when it ends: a test reads
+the spans right after the code under test ran, without waiting for a batch to flush.
+
+[source,xml]
+----
+<dependency>
+    <groupId>io.github.ralfbattenfeld</groupId>
+    <artifactId>test-bootable-library-opentelemetry</artifactId>
+</dependency>
+----
+
+NOTE: This module is not managed by the BOM yet - declare a `<version>` for it until the next release adds it.
+
+[cols="1,3",options="header"]
+|===
+| Property (with the `test.bootable.` prefix) | Meaning
+
+| `opentelemetry.service.name` | The `service.name` the spans carry in their resource; `test-bootable-deployment`
+by default - the name a trace backend shows the spans under.
+|===
+
+The recorded spans are readable through `getFinishedSpans()` (a `List<SpanData>` - name, attributes, resource, status)
+and through `inMemorySpanExporter()` directly, for what the class has no helper for; `getSpanCount()` counts them,
+`resetSpans()` empties them between two transactions of one test. A run keeps its spans after `stop()` as a snapshot -
+the shutdown of the SDK clears the exporter, and the spans of the run are the report a test reads after the fact.
+
+The global registration happens once per JVM: `GlobalOpenTelemetry.set(...)` accepts the first SDK a JVM registers and
+refuses every later one, so a start that finds a global already registered keeps the pipeline it built and reports
+that it is not the global one - `isGlobalOpenTelemetryInstalled()` says which of the two happened.
+
+Marker file lines: `TEST-BOOTABLE-OPENTELEMETRY-STARTED` / `TEST-BOOTABLE-OPENTELEMETRY-STOPPED`.
+
+NOTE: The `opentelemetry-tracing` example of this repository
+(`test-bootable-examples/test-bootable-example-opentelemetry-tracing`) runs the quickstart against this pipeline: the
+server-side `opentelemetry` subsystem of the bootable JAR ships its data through the SDK the extension starts.
+
+== Redis server
+
+An embedded Redis server (jedis-mock): the Redis protocol (RESP) is implemented on a `ServerSocket` inside the JVM of
+the deployment, so the deployment gets a key-value store on a real port, with no external process and no installation -
+the Jedis client comes in transitively with the library.
+
+[source,xml]
+----
+<dependency>
+    <groupId>io.github.ralfbattenfeld</groupId>
+    <artifactId>test-bootable-library-redis</artifactId>
+</dependency>
+----
+
+[cols="1,3",options="header"]
+|===
+| Property (with the `test.bootable.` prefix) | Meaning
+
+| `redis.port` | Port to listen on; `0` (default) lets the server pick a free one; read the bound port back
+with `getListenPort()`.
+|===
+
+The server starts empty - no keys until a client stores them - so a test stores what the deployment stores through a
+Jedis client of the endpoint the injected bean reports:
+
+[source,java]
+----
+@Inject
+RedisTestBootableExtension redis;
+
+@Test
+void deploymentStoresDataInTheStoreOfTheDeployment() {
+    try (var jedis = new Jedis(RedisTestBootableExtension.LISTEN_ADDRESS, redis.getListenPort())) {
+        jedis.set("book:978-3:isbn", "978-3");
+        jedis.hset("book:978-3", "title", "Bootable in Action");
+        // ... and reads it back over the Redis protocol, exactly like any other Redis client
+    }
+}
+----
+
+The injected bean reports the endpoint a client of the deployment uses - `connectionString()`
+(`redis://localhost:<port>`), derived from the port the server picked when no port is configured - and hands out the
+server itself (`redisServer()`).
+
+Marker file lines: `TEST-BOOTABLE-REDIS-STARTED` / `TEST-BOOTABLE-REDIS-STOPPED`.
+
+== WireMock HTTP stub
+
+A WireMock stub server (3.10.x, on Jetty): the deployment gets a real HTTP endpoint it controls, on a real port -
+stubs are declared with the WireMock builder API and matched requests are recorded by the server.
+
+[source,xml]
+----
+<dependency>
+    <groupId>io.github.ralfbattenfeld</groupId>
+    <artifactId>test-bootable-library-wiremock</artifactId>
+</dependency>
+----
+
+[cols="1,3",options="header"]
+|===
+| Property (with the `test.bootable.` prefix) | Meaning
+
+| `wiremock.port` | Port to listen on; `0` (default) lets the operating system pick one; read the bound port back
+with `getListenPort()`.
+|===
+
+The server starts with no stubs - an unstubbed call is answered with `404` - so a test stubs what the deployment calls
+through the server object the injected bean hands out:
+
+[source,java]
+----
+@Inject
+WireMockTestBootableExtension wiremock;
+
+@Test
+void deploymentReadsTheStubOfTheDeployment() throws Exception {
+    wiremock.wireMockServer().stubFor(get(urlEqualTo("/inventory/books"))
+            .willReturn(aResponse().withStatus(200).withBody("{\"title\":\"Bootable in Action\"}")));
+    // the code under test of the deployment calls wiremock.baseUrl() + "/inventory/books"
+    // and gets the answer the stub says; findRequested(...) matches what it sent
+}
+----
+
+The injected bean reports the endpoint a client of the deployment uses - `baseUrl()` (`http://localhost:<port>`),
+derived from the port the operating system picked - plus `url()` and the server itself (`wireMockServer()`), which
+carries the whole WireMock API: `stubFor(...)`, `verify(...)`, `findRequested(...)`, `resetAll()`.
+
+Marker file lines: `TEST-BOOTABLE-WIREMOCK-STARTED` / `TEST-BOOTABLE-WIREMOCK-STOPPED`.

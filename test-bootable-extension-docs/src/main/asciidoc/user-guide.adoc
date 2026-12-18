@@ -7,13 +7,16 @@ Ralf Battenfeld
 :source-highlighter: highlight.js
 :icons: font
 
-This guide is for the end user of the bootable test extensions: how to declare a test resource (an LDAP directory, a
-database, a Kafka broker, an ActiveMQ broker, an Artemis broker, an OAuth2 provider, a WireMock HTTP stub, a MongoDB
-database, a Redis server, or one of your own) as a bean of the deployment under test, and how the CDI extension of a
-deployment starts and stops it together with the server. It also covers how a test drives the started server itself -
-through the WildFly CLI as a programmatic, injectable instance.
+This guide is for the end user of the bootable test extensions: how to provision the bootable JAR your test runs on,
+how to declare a test resource (an LDAP directory, a database, a Kafka broker, an ActiveMQ broker, an Artemis broker,
+an OAuth2 provider, an HTTP stub, a MongoDB database, a Redis server, or one of your own) as a bean of the deployment
+under test, and how the CDI extension of a deployment starts and stops it together with the server. It also covers how
+a test drives the started server itself - through the WildFly CLI as a programmatic, injectable instance - and how to
+run a bootable JAR outside JUnit.
 
-For the module overview and the BOM, see the link:index.html[main documentation page].
+The reference of every test resource library - what it starts, its configuration and the clients its bean hands out -
+is the link:libraries.html[Library Extensions Guide]. For the module overview and the BOM, see the
+link:index.html[main documentation page].
 
 == How it works
 
@@ -91,6 +94,119 @@ Then declare what the test side and the deployment side need:
 The CDI extension and the libraries are dependencies of the deployment: they end up inside the bootable JAR (or the
 WAR/EAR you deploy onto the server) and run on the server JVM, not in the test JVM.
 
+== Provisioning the bootable JAR
+
+A *bootable JAR* is an executable JAR that carries a provisioned WildFly server and one deployment: you start it with
+`java -jar` exactly like a WildFly quickstart. The `wildfly-maven-plugin` provisions it - its `package` goal builds a
+server from the WildFly Galleon feature pack with exactly the layers you enable and packages the module's own artifact
+together with that server into the JAR:
+
+[source,xml]
+----
+<properties>
+    <version.wildfly-maven-plugin>6.2.0.Final</version.wildfly-maven-plugin>
+    <version.wildfly>42.0.0.Final</version.wildfly>
+</properties>
+
+<build>
+    <plugins>
+        <plugin>
+            <groupId>org.wildfly.plugins</groupId>
+            <artifactId>wildfly-maven-plugin</artifactId>
+            <version>${version.wildfly-maven-plugin}</version>
+            <configuration>
+                <feature-packs>
+                    <feature-pack>
+                        <location>org.wildfly:wildfly-galleon-pack:${version.wildfly}</location>
+                    </feature-pack>
+                </feature-packs>
+                <layers>
+                    <enabled>web-server</enabled>
+                    <enabled>deployment-scanner</enabled>
+                    <!-- the HTTP management interface on 9990; ALWAYS required: without it the
+                         extension cannot verify the server or do its graceful shutdown -->
+                    <enabled>management</enabled>
+                </layers>
+                <!-- re-provision on every run; otherwise a stale target/server is reused -->
+                <overwrite-provisioned-server>true</overwrite-provisioned-server>
+                <bootable-jar>true</bootable-jar>
+                <bootable-jar-name>${project.artifactId}-bootable.jar</bootable-jar-name>
+            </configuration>
+            <executions>
+                <execution>
+                    <id>build-bootable-jar</id>
+                    <phase>package</phase>
+                    <goals>
+                        <goal>package</goal>
+                    </goals>
+                </execution>
+            </executions>
+        </plugin>
+    </plugins>
+</build>
+----
+
+The result is `target/<your-artifactId>-bootable.jar`. `test-bootable-extension-runtime` of this repository is the
+minimal reference module (its layers are `cdi`, `web-server`, `deployment-scanner` and `management`), and the
+`test-bootable-examples` modules run complete WildFly quickstarts end to end on such JARs.
+
+The bootable JAR is produced in the `package` phase, so the test that starts it must run *after* that phase - as an
+integration test through the `maven-failsafe-plugin` (`integration-test` + `verify` goals), with the test class named
+`*IT`. Surefire would run it before the JAR exists; the link:getting-started.html[Getting Started guide] walks through
+the whole setup step by step.
+
+=== Choosing the layers
+
+Map what your application uses - servlets, EJB, JMS, JPA, REST, tracing, ... - to layer names in the
+link:galleon-layers.html[Galleon layers cheat sheet]. Two rules:
+
+* The `management` layer is **always** required: without the HTTP management interface on port 9990 the server has no
+management endpoint, and the extension can neither verify the running server nor do its graceful `:shutdown`.
+* Enable the **minimal** set: Galleon resolves the dependencies of a layer transitively, so never enable the full
+stack - every layer you leave out keeps the JAR smaller and the boot faster.
+
+Ports 8080 (HTTP) and 9990 (management) must be free on the machine that runs the test; `portOffset` on the annotation
+shifts every port the server exposes when they are not.
+
+=== The two-module pattern: application and harness
+
+The examples of this repository run an application (a WildFly quickstart, sources unchanged) in one module and the
+bootable JAR plus its integration test in a second, *harness* module:
+
+[source,text]
+----
+test-bootable-example-<name>/
+├── <name>/              the application: its sources, packaged as a WAR
+└── <name>-harness/      the bootable JAR (wildfly-maven-plugin) and the *IT that runs the app on it
+----
+
+The harness does **not** depend on the application's WAR: a `war`-typed dependency would be assembled into the harness
+WAR as an overlay, and the application has to stay a separate deployment the test deploys - through the `deployment`
+attribute or the CLI, below. The aggregator builds the application module first, so
+`../<name>/target/<name>.war` exists when the test runs.
+
+=== Deploying the archive under test
+
+Three ways, in the order of preference:
+
+* *The module's own artifact* - the `package` goal of the plugin packages the artifact of the module into the bootable
+JAR, and the server deploys it while it boots. No test code at all.
+* *A sibling archive* - `@BootableExtension(deployment = "../<name>/target/<name>.war")` passes the archive to the
+bootable JAR as its `--deployment=` argument, so the server deploys it while it boots.
+* *A CLI deploy from the test* - `cli.execute("deploy " + APP_WAR)` blocks until the deployment has started; the
+injected `WildFlyCli` parameter belongs to the test *methods*, so a `@BeforeAll` opens its own session with
+`new WildFlyCli(MANAGEMENT_PORT)` (see below).
+
+=== Replaying the CLI steps of your application
+
+When the manual steps of your application include CLI configuration (connection factories, subsystem settings, socket
+bindings), two ways replay them:
+
+* `@BootableExtension(cliScript = "target/configure.cli")` - a CLI script the server runs while it boots, the
+`--cli-script=` argument of the bootable JAR;
+* a `WildFlyCli` session in the test - `cli.execute(...)` for each step, before the deploy, when the steps depend on
+what the server reports or you want them in one ordered place, the way the `helloworld-mdb` example does it.
+
 == Running a test with @BootableExtension
 
 Annotate the test class and point it at the bootable JAR built by the `test-bootable-extension-runtime` module:
@@ -130,15 +246,21 @@ Key attributes of `@BootableExtension`:
 | `bootableJar` | Path to the bootable JAR the runner starts (required in practice).
 | `deployment` | A deployment (e.g. a WAR) the server deploys while it boots; becomes the `--deployment=` argument of
 the bootable JAR.
+| `cliScript` | A CLI script the server runs while it boots; becomes the `--cli-script=` argument of the bootable JAR.
+| `propertiesFile` | A properties file passed to the bootable JAR; becomes its `--properties=` argument.
 | `installDir` | Directory the runner unpacks the JAR into; the server instance lives here.
 | `managementPort` | Port of the HTTP management interface the runner polls; `9990` by default, matches the runtime module.
 | `portOffset` | Offset added to the ports of the server.
 | `jvmArgs` | JVM arguments of the server, e.g. the `-D` system properties that configure your test resources.
 | `javaHome` | JDK the server runs on; defaults to the JVM of the test.
+| `bindAddress` | Bind address hint the launcher resolves the addresses of the server against.
 | `startupTimeout` | Seconds the runner waits for the management interface; `30` by default.
 | `shutdownTimeout` | Seconds the runner waits for a graceful shutdown; `1` by default.
 | `skipShutdown` | Leaves the server running after the class, so a following test class with the same JAR, install
 directory and management port reuses it.
+| `continueIfStarted` | Attaches to a server that already runs on the management port instead of failing the test.
+| `shutdownIfStarted` | Shuts a leftover server on the management port down before the runner starts its own.
+| `debugPort` | Remote debugging port of the server JVM (JPDA, suspend = false); `0` (default) leaves debugging off.
 | `boundTo` | `BeforeAll` (default): start in `beforeAll`, stop in `afterAll`. `AfterAll`: the test starts the server
 itself, the runner stops it on teardown.
 |===
@@ -150,6 +272,14 @@ Several annotations can be stacked with `@BootableExtensions` (plural) when a cl
 Two test classes that declare the same `bootableJar`, `installDir` and `managementPort` share one server: the second
 class reuses the still-running server instead of starting a new one. Set `skipShutdown = true` on the first class to
 keep the server alive on purpose, and let the last class shut it down normally.
+
+What happens when a server is *already* running on the management port is up to two attributes: by default the runner
+fails the test ("server is already running?"); `continueIfStarted = true` attaches to the running server instead, and
+`shutdownIfStarted = true` shuts a leftover server down before the runner starts its own.
+
+The runner streams the server console into the test output, so a failing boot is diagnosable from the test log alone.
+When the console is not enough, `debugPort = 5005` starts the server JVM with a remote debugger attached
+(suspend = false) - the way into a server that does not come up.
 
 == Driving the started server with the WildFly CLI
 
@@ -238,6 +368,43 @@ try (final var cli = new WildFlyCli("wildfly.acme.org", 9990, "admin", "secret".
 NOTE: Deploying at start-up needs no CLI at all: `@BootableExtension(deployment = "target/myapp.war")` passes the WAR
 to the bootable JAR as its `--deployment=` argument, so the server deploys it while it boots.
 
+== Running a bootable JAR outside JUnit
+
+The JUnit runner is a convenience around `BootableRunner` of the core module - the same code that starts and stops
+the server around a test class. A build step, a script or a non-JUnit harness drives the bootable JAR with the two
+public methods of the runner and a `BootableJarConfig` (a builder whose setters mirror the annotation attributes):
+
+[source,java]
+----
+import io.github.ralfbattenfeld.test.bootable.extension.BootableJarConfig;
+import io.github.ralfbattenfeld.test.bootable.extension.BootableRunner;
+import org.wildfly.plugin.server.ServerType;
+
+final var config = BootableJarConfig.builder()
+        .bootableJar("target/my-app-bootable.jar")
+        .installDir("target/bootable-install")
+        .managementPort(9990)
+        .startupTimeout(90)
+        .shutdownTimeout(5)
+        .build();
+
+final var runner = new BootableRunner();
+final var context = runner.startServer(ServerType.STANDALONE, config);
+try {
+    // the server is up and answers on the management interface; context.process() is the server
+    // process, context.jbossHome() the unpacked install directory, context.commandBuilder() the
+    // command the server was launched with
+    ...
+} finally {
+    runner.shutdown(config);
+}
+----
+
+`BootableJarConfig` knows two knobs the annotation does not carry: `cleanInstallDirBeforeStart` (default `true` - the
+install directory is deleted before the unpack, so a stale server never survives a change of layers) and
+`waitRemainingStartupTime` (default `true` - the start returns only after `startupTimeout` even when the server came
+up early, the behaviour the goals of the wildfly-maven-plugin have).
+
 == Configuring the test resources
 
 `TestBootableCdiExtension` collects the configuration it passes to every `start(Properties)` from:
@@ -285,394 +452,33 @@ of the CDI extension itself.
 
 == Ready-made test resource libraries
 
-Each library is a plain JAR the deployment depends on; its `@ApplicationScoped` extension bean is discovered and started
-by the CDI extension automatically. All ports default to `0`, i.e. the operating system picks a free port - a fixed
-port collides as soon as two builds run in parallel.
+Each library module of `test-bootable-extension-libraries` is a plain JAR the deployment depends on; its
+`@ApplicationScoped` extension bean is discovered and started by the CDI extension automatically - a test never starts
+a broker, a database or a stub itself. All ports default to `0`, i.e. the operating system picks a free port - a fixed
+port collides as soon as two builds run in parallel - and every bean reports the endpoint it bound, so a test reads
+the actual port instead of assuming one.
 
-=== LDAP directory (UnboundID)
-
-Artifact: `test-bootable-library-ldap` - an in-memory directory server (`com.unboundid.ldap.sdk.InMemoryDirectoryServer`).
-
-[cols="1,3",options="header"]
+[cols="1,2",options="header"]
 |===
-| Property (with the `test.bootable.` prefix) | Meaning
+| Artifact | Starts
 
-| `ldap.port` | Port to listen on; `0` (default) lets the operating system pick one.
-| `ldap.baseDn` | Base DN of the directory.
-| `ldap.bindDn` | Bind DN the tests use.
-| `ldap.bindPassword` | Password of `ldap.bindDn`.
-| `ldap.ldif` | LDIF file loaded into the directory on start.
-|===
-
-The injected bean of the deployment reports the port it listens on, so a test never assumes one.
-
-=== H2 database
-
-Artifact: `test-bootable-library-h2` - the H2 database engine with a real TCP server.
-
-[cols="1,3",options="header"]
-|===
-| Property (with the `test.bootable.` prefix) | Meaning
-
-| `h2.port` | Port to listen on; `0` (default) lets the operating system pick one.
-| `h2.address` | Address the JDBC URLs of the extension report.
-| `h2.baseDir` | Directory the database files live in.
-| `h2.database` | Name of the database, and the name clients use in their JDBC URL.
-| `h2.user` / `h2.password` | Credentials of the database.
-| `h2.initSql` | SQL statements, separated by `;`, executed on start.
-| `h2.ifNotExists` | Only create the database when it does not exist yet.
+| `test-bootable-library-activemq` | An embedded Apache ActiveMQ 6 broker with a TCP transport connector.
+| `test-bootable-library-artemis` | An embedded Apache Artemis broker with a Netty acceptor.
+| `test-bootable-library-derby` | An Apache Derby database behind its DRDA network server.
+| `test-bootable-library-h2` | The H2 database engine with a real TCP server.
+| `test-bootable-library-kafka` | A single-node Kafka broker in KRaft mode, no ZooKeeper.
+| `test-bootable-library-kafka-toxiproxy` | A ToxiProxy in front of the Kafka broker of the deployment.
+| `test-bootable-library-ldap` | An in-memory UnboundID directory server.
+| `test-bootable-library-mongo` | A real mongod binary the library downloads and runs.
+| `test-bootable-library-mockwebserver` | An OkHttp MockWebServer: queued responses, recorded requests.
+| `test-bootable-library-oauth2` | A mock OAuth2 / OIDC provider with issuer, discovery and token endpoints.
+| `test-bootable-library-opentelemetry` | An in-memory telemetry pipeline that records the spans of the deployment.
+| `test-bootable-library-redis` | A Redis-protocol server (jedis-mock) on a real port.
+| `test-bootable-library-wiremock` | A WireMock stub server on Jetty.
 |===
 
-=== Apache Derby database
-
-Artifact: `test-bootable-library-derby` - an Apache Derby database behind its DRDA network server: the extension
-starts a real `NetworkServerControl` in the server JVM, opens the database over the network URL, applies the fixture
-of `derby.initSql` and shuts the database down again on shutdown - the JDBC driver, the credentials and the query of a
-test are all real, exactly as with the H2 library.
-
-[cols="1,3",options="header"]
-|===
-| Property (with the `test.bootable.` prefix) | Meaning
-
-| `derby.port` | Port to listen on; `0` (default) lets the extension pick a free one - read it back with
-`getListenPort()`, the DRDA server does not report the port of a `0` listener itself.
-| `derby.address` | Address the server binds and the JDBC URLs of the extension report; `127.0.0.1` by default.
-| `derby.databasesDir` | Directory the database directories live in, and where the server resolves the database name
-against; `target/derby` by default.
-| `derby.database` | Name of the database directory, and the name clients use in their JDBC URL; `test-bootable` by
-default.
-| `derby.user` / `derby.password` | Credentials of the database; `app` / `app` by default.
-| `derby.initSql` | SQL statements, separated by `;`, executed on the database before `start()` returns.
-|===
-
-The injected bean hands out connections - `connect()` connects over the network URL as the configured user - and
-reports the endpoint of the database: `jdbcUrl()` (`jdbc:derby://127.0.0.1:<port>/<database>`), `serverUrl()`,
-`getListenPort()` and `getDatabaseDir()`.
-
-NOTE: Derby takes one row per `INSERT`, unlike H2: a fixture with two rows is three statements
-(`create table ...; insert ...; insert ...`). Every `start()` and `stop()` writes a line to the log and appends it to
-the marker file, the same `test.bootable.marker.file` key as the other libraries:
-`TEST-BOOTABLE-DERBY-STARTED` / `TEST-BOOTABLE-DERBY-STOPPED`.
-
-=== Kafka broker (KRaft)
-
-Artifact: `test-bootable-library-kafka` - a Kafka broker in KRaft mode, no ZooKeeper.
-
-[cols="1,3",options="header"]
-|===
-| Property (with the `test.bootable.` prefix) | Meaning
-
-| `kafka.port` | Client port; `0` (default) lets the operating system pick one.
-| `kafka.controllerPort` | Controller (Raft) port.
-| `kafka.address` | Host of both listeners and of the reported bootstrap servers.
-| `kafka.nodeId` | Node id of the single node, used as its broker id as well.
-| `kafka.clusterId` | Cluster id the storage gets when the extension formats it.
-| `kafka.baseDir` | Directory of the log directories of the node.
-| `kafka.topics` | Topic names, separated by `,`, created and led by the broker on start.
-| `kafka.autoCreateTopics` | `auto.create.topics.enable`; `true` by default.
-| `kafka.brokerConfig` | Additional broker settings as `key=value;` pairs.
-|===
-
-=== Kafka chaos proxy (ToxiProxy)
-
-Artifact: `test-bootable-library-kafka-toxiproxy` - chaos testing of the Kafka broker of the deployment: it puts a
-https://github.com/Shopify/toxiproxy[ToxiProxy] in front of the broker, so a test can cut, slow down, throttle or
-otherwise poison the traffic of its producers and consumers on purpose. The proxy is driven through the pure Java
-client `eu.rekawek.toxiproxy:toxiproxy-java`, which talks the HTTP API of a ToxiProxy server - the Go binary of the
-ToxiProxy project: name it with `toxiproxy.executable` and the extension starts and stops it with the deployment, or
-run a server where `toxiproxy.host:toxiproxy.port` says.
-
-The upstream of the proxy is the broker of the deployment: the extension injects the `KafkaTestBootableExtension`
-bean of the same deployment - the CDI extension starts it first - and forwards to the endpoint it reports. `toxiproxy.upstream`
-names an explicit `host:port` instead.
-
-[cols="1,3",options="header"]
-|===
-| Property | Meaning
-
-| `toxiproxy.host` | Host of the ToxiProxy server API; `127.0.0.1` by default.
-| `toxiproxy.port` | Port of the ToxiProxy server API; `8474` by default.
-| `toxiproxy.executable` | Optional path of a `toxiproxy-server` binary; when set and no server answers on the API
-address, the extension starts one and stops it again on shutdown.
-| `toxiproxy.proxyName` | Name of the proxy in front of the broker; `kafka` by default. A proxy of that name that
-already exists on the server is reused, not replaced - and not deleted by the extension on shutdown.
-| `toxiproxy.upstream` | Explicit `host:port` upstream; without it the endpoint of the injected Kafka extension bean
-is the upstream.
-| `toxiproxy.listenHost` | Host the proxy listens on; `127.0.0.1` by default.
-| `toxiproxy.listenPort` | Port the proxy listens on; `0` (default) lets the ToxiProxy server pick a free one.
-|===
-
-The keys carry no `test.bootable.` prefix of their own - they arrive under their own names, and once more with the
-prefix stripped, like every other configuration key of this project.
-
-The injected bean reports the endpoint a chaotic client uses - `bootstrapServers()`, the listen endpoint of the proxy -
-hands out the client itself - `client()` and `proxy()` - and builds the clients of the deployment:
-`producer()`, `consumer(groupId, topics...)`, `admin()`, `clientProperties()`, `producerProperties()` and
-`consumerProperties(groupId)`. The toxics are one call away:
-`proxy().toxics().latency("slow", ToxicDirection.DOWNSTREAM, 500)`, `proxy().disable()`, `proxy().enable()`.
-
-NOTE: The data plane only flows through the proxy when the broker advertises its endpoint: a Kafka client takes the
-bootstrap endpoint from `bootstrap.servers`, but every further connection goes to the endpoint the broker's metadata
-names - the `advertised.listeners` entry of its listener. A test that wants its produce and consume transactions to see
-the toxics therefore pairs a fixed `toxiproxy.listenPort` with an `advertised.listeners` on that port:
-
-[source]
-----
--Dtest.bootable.kafka.port=19092
--Dtest.bootable.kafka.brokerConfig=advertised.listeners=PLAINTEXT://127.0.0.1:19093
--Dtest.bootable.toxiproxy.listenPort=19093
-----
-
-and points its clients at the `bootstrapServers()` of the chaos extension instead of at the broker. A deployment with
-that pairing starts no fixture topics on the Kafka extension: that extension starts before the proxy exists, and the
-admin client its fixture topics are created with would follow the advertised endpoint to a port nothing listens on
-yet - create the topics through the proxy instead. Without the pairing the proxy still chaoses the bootstrap connection
-itself, which is what a test of a client's reconnect and retry behaviour needs.
-
-Every `start()` and `stop()` writes a line to the log and - when the configuration names one - appends it to the
-marker file, the same `test.bootable.marker.file` key as the other libraries:
-`TEST-BOOTABLE-KAFKA-TOXIPROXY-STARTED` / `TEST-BOOTABLE-KAFKA-TOXIPROXY-STOPPED`.
-
-=== ActiveMQ broker (JMS)
-
-Artifact: `test-bootable-library-activemq` - an embedded Apache ActiveMQ broker (6.4.x): a `BrokerService` with a TCP
-transport connector, in the JVM that carries the library. Like the Kafka library it needs no external process and no
-container, but the endpoint is a JMS one: the deployment talks to it with `ActiveMQConnectionFactory`, a `Connection`,
-producers and consumers - queues and topics included.
-
-The broker is non-persistent: no journal, no data directory - the messages of a test live with the test, and a shut
-down broker takes them with it. The fixture destinations of `activemq.queues` and `activemq.topics` are created by the
-broker as part of its start-up, so the first send of the first test finds them.
-
-[cols="1,3",options="header"]
-|===
-| Property (with the `test.bootable.` prefix) | Meaning
-
-| `activemq.port` | Port of the transport connector; `0` (default) lets the operating system pick one; read the bound
-port back with `getListenPort()`.
-| `activemq.address` | Host of the connector and of the reported broker URL; `127.0.0.1` by default.
-| `activemq.name` | Broker name; `test-bootable-activemq` by default.
-| `activemq.queues` | Queue names, separated by `,`, created by the broker on start.
-| `activemq.topics` | Topic names, separated by `,`, created by the broker on start.
-|===
-
-Configure it the same way as the other libraries, e.g.
-`@BootableExtension(jvmArgs = "-Dtest.bootable.activemq.queues=orders,shipments")`, and inject the bean of the
-deployment to talk to the broker:
-
-[source,java]
-----
-@Inject
-ActiveMQTestBootableExtension activeMQ;
-
-@Test
-void deploymentSendsToTheQueueOfTheBroker() throws Exception {
-    activeMQ.send("orders", "order-1");
-    final var message = activeMQ.receive("orders", 10_000);
-    assertEquals("order-1", message.getText());
-}
-----
-
-The injected bean reports the endpoint a client of the deployment uses - `brokerUrl()` (`tcp://127.0.0.1:<port>`) -
-hands out the JMS side of the broker: `connectionFactory()`, a started `connection()`, and the one-liners `send(queue,
-body)`, `publish(topic, body)` and `receive(queue, timeoutMillis)`. A client of the deployment builds its own
-connection from `brokerUrl()` exactly as it would against a broker of its own.
-
-Every `start()` and `stop()` writes a line to the log and - when the configuration names one - appends it to the
-marker file, the same `test.bootable.marker.file` key as the other libraries:
-`TEST-BOOTABLE-ACTIVEMQ-STARTED` / `TEST-BOOTABLE-ACTIVEMQ-STOPPED`.
-
-=== Artemis broker (JMS)
-
-Artifact: `test-bootable-library-artemis` - an embedded Apache Artemis broker (2.57.x): an `EmbeddedActiveMQ` server
-with a Netty acceptor, in the JVM that carries the library. Like the ActiveMQ library it needs no external process and
-no container, but the endpoint is a JMS one: the deployment talks to it with an `ActiveMQConnectionFactory` of the
-`artemis-jakarta-client` JAR, a `Connection`, producers and consumers - queues and topics included.
-
-The broker is non-persistent: no journal, no data directory - the messages of a test live with the test, and a shut
-down broker takes them with it. The fixture addresses of `artemis.queues` and `artemis.topics` are bound by the broker
-as part of its start-up - `ANYCAST` for the queues, `MULTICAST` for the topics - so the queues and subscriptions
-Artemis creates on first use land on the routing type of the fixture.
-
-[cols="1,3",options="header"]
-|===
-| Property (with the `test.bootable.` prefix) | Meaning
-
-| `artemis.port` | Port of the acceptor; `0` (default) lets the operating system pick one; read the bound port back
-with `getListenPort()`.
-| `artemis.address` | Host of the acceptor and of the reported broker URL; `127.0.0.1` by default.
-| `artemis.name` | Broker name; `test-bootable-artemis` by default.
-| `artemis.queues` | Queue names, separated by `,`, bound by the broker on start.
-| `artemis.topics` | Topic names, separated by `,`, bound by the broker on start.
-|===
-
-Configure it the same way as the other libraries, e.g.
-`@BootableExtension(jvmArgs = "-Dtest.bootable.artemis.queues=orders,shipments")`, and inject the bean of the
-deployment to talk to the broker:
-
-[source,java]
-----
-@Inject
-ArtemisTestBootableExtension artemis;
-
-@Test
-void deploymentSendsToTheQueueOfTheBroker() throws Exception {
-    artemis.send("orders", "order-1");
-    final var message = artemis.receive("orders", 10_000);
-    assertEquals("order-1", message.getText());
-}
-----
-
-The injected bean reports the endpoint a client of the deployment uses - `brokerUrl()` (`tcp://127.0.0.1:<port>`) -
-hands out the JMS side of the broker: `connectionFactory()`, a started `connection()`, and the one-liners `send(queue,
-body)`, `publish(topic, body)` and `receive(queue, timeoutMillis)`. A client of the deployment builds its own
-connection from `brokerUrl()` exactly as it would against a broker of its own.
-
-Every `start()` and `stop()` writes a line to the log and - when the configuration names one - appends it to the
-marker file, the same `test.bootable.marker.file` key as the other libraries:
-`TEST-BOOTABLE-ARTEMIS-STARTED` / `TEST-BOOTABLE-ARTEMIS-STOPPED`.
-
-=== OAuth2 / OpenID Connect provider
-
-Artifact: `test-bootable-library-oauth2` - a mock OAuth2 / OIDC provider (Jetty + Nimbus JOSE + JWT).
-
-[cols="1,3",options="header"]
-|===
-| Property (with the `test.bootable.` prefix) | Meaning
-
-| `oauth2.port` | Port to listen on; `0` (default) lets the operating system pick one.
-| `oauth2.issuerId` | Issuer id served by the provider; `default` when unset.
-|===
-
-The injected bean reports the three endpoints a deployment needs - the issuer URL (the `issuer` claim a deployment
-validates), the well-known discovery URL (`/.well-known/openid-configuration`) and the token URL (`/token`) - all
-derived from the port the operating system picked.
-
-=== HTTP stubs (WireMock)
-
-Artifact: `test-bootable-library-wiremock` - a WireMock HTTP stub server (3.10.x, on Jetty): the deployment gets a
-real HTTP endpoint it controls, on a real port.
-
-[cols="1,3",options="header"]
-|===
-| Property (with the `test.bootable.` prefix) | Meaning
-
-| `wiremock.port` | Port to listen on; `0` (default) lets the operating system pick one; read the bound port back
-with `getListenPort()`.
-|===
-
-The server starts with no stubs - an unstubbed call is answered with `404` - so a test stubs what the deployment calls
-through the server object the injected bean hands out:
-
-[source,java]
-----
-@Inject
-WireMockTestBootableExtension wiremock;
-
-@Test
-void deploymentReadsTheStubOfTheDeployment() throws Exception {
-    wiremock.wireMockServer().stubFor(get(urlEqualTo("/inventory/books"))
-            .willReturn(aResponse().withStatus(200).withBody("{\"title\":\"Bootable in Action\"}")));
-    // the code under test of the deployment calls wiremock.baseUrl() + "/inventory/books"
-    // and gets the answer the stub says; findRequested(...) matches what it sent
-}
-----
-
-The injected bean reports the endpoint a client of the deployment uses - `baseUrl()` (`http://localhost:<port>`),
-derived from the port the operating system picked.
-
-Every `start()` and `stop()` writes a line to the log and - when the configuration names one - appends it to the
-marker file, the same `test.bootable.marker.file` key as the other libraries:
-`TEST-BOOTABLE-WIREMOCK-STARTED` / `TEST-BOOTABLE-WIREMOCK-STOPPED`.
-
-=== MongoDB database
-
-Artifact: `test-bootable-library-mongo` - an embedded MongoDB database (de.flapdoodle.embed.mongo 5.x): on first
-start the library downloads the mongod binary of the configured version into a local cache and runs it as a child
-process, so the deployment gets a real database server on a real port, with nothing installed.
-
-[cols="1,3",options="header"]
-|===
-| Property (with the `test.bootable.` prefix) | Meaning
-
-| `mongo.port` | Port to listen on; `0` (default) lets the extension pick a free one; read the bound port back
-with `getListenPort()`.
-| `mongo.version` | The mongod version to run, the constant name of `Version.Main` (e.g. `V8_0`); the default is
-`V8_0`. The binary of the version is downloaded into a local cache on first start.
-|===
-
-The server starts empty - a database without collections until a client creates them - so a test stores what the
-deployment stores through a client of the connection string the injected bean reports. The library itself does not
-carry the MongoDB driver (it is an optional dependency of the embed artifact), so a deployment that stores data
-declares `org.mongodb:mongodb-driver-sync` itself - the BOM manages its version:
-
-[source,java]
-----
-@Inject
-MongoTestBootableExtension mongo;
-
-@Test
-void deploymentStoresDataInTheDatabaseOfTheDeployment() {
-    try (var client = MongoClients.create(mongo.connectionString())) {
-        client.getDatabase("inventory").getCollection("books")
-                .insertOne(new Document("title", "Bootable in Action"));
-        // ... and reads it back over the wire protocol, exactly like any other MongoDB client
-    }
-}
-----
-
-The injected bean reports the endpoint a client of the deployment uses - `connectionString()`
-(`mongodb://localhost:<port>`), derived from the port the extension picked when no port is configured.
-
-Every `start()` and `stop()` writes a line to the log and - when the configuration names one - appends it to the
-marker file, the same `test.bootable.marker.file` key as the other libraries:
-`TEST-BOOTABLE-MONGO-STARTED` / `TEST-BOOTABLE-MONGO-STOPPED`.
-
-NOTE: The mongod binary of MongoDB 8.0 is linked against OpenSSL 3. On a machine whose system OpenSSL is a newer
-major version (the shared libraries `libssl.so.3` / `libcrypto.so.3` are then missing), mongod fails to start; make
-the OpenSSL 3 libraries available to the build (e.g. via `LD_LIBRARY_PATH` pointing at an extracted OpenSSL 3) or
-run the MongoDB tests on a machine that ships them. The tests of the module probe this before they run - they start
-a throwaway mongod the way the extension does - and skip themselves with the reason logged (`MongoAvailability`), so
-such a machine turns the build green instead of red.
-
-=== Redis server
-
-Artifact: `test-bootable-library-redis` - an embedded Redis server (jedis-mock): the Redis protocol (RESP) is
-implemented on a `ServerSocket` inside the JVM of the deployment, so the deployment gets a key-value store on a real
-port, with no external process and no installation - the Jedis client comes in transitively with the library.
-
-[cols="1,3",options="header"]
-|===
-| Property (with the `test.bootable.` prefix) | Meaning
-
-| `redis.port` | Port to listen on; `0` (default) lets the server pick a free one; read the bound port back
-with `getListenPort()`.
-|===
-
-The server starts empty - no keys until a client stores them - so a test stores what the deployment stores through
-a Jedis client of the endpoint the injected bean reports:
-
-[source,java]
-----
-@Inject
-RedisTestBootableExtension redis;
-
-@Test
-void deploymentStoresDataInTheStoreOfTheDeployment() {
-    try (var jedis = new Jedis(RedisTestBootableExtension.LISTEN_ADDRESS, redis.getListenPort())) {
-        jedis.set("book:978-3:isbn", "978-3");
-        jedis.hset("book:978-3", "title", "Bootable in Action");
-        // ... and reads it back over the Redis protocol, exactly like any other Redis client
-    }
-}
-----
-
-The injected bean reports the endpoint a client of the deployment uses - `connectionString()`
-(`redis://localhost:<port>`), derived from the port the server picked when no port is configured.
-
-Every `start()` and `stop()` writes a line to the log and - when the configuration names one - appends it to the
-marker file, the same `test.bootable.marker.file` key as the other libraries:
-`TEST-BOOTABLE-REDIS-STARTED` / `TEST-BOOTABLE-REDIS-STOPPED`.
+The per-library guide - what each library starts, its dependency, its configuration properties and the endpoints and
+clients its bean hands out - is the link:libraries.html[Library Extensions Guide].
 
 == Writing your own test resource
 

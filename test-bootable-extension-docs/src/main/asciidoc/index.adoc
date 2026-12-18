@@ -13,10 +13,12 @@ database, a Redis server - as beans of the deployment under test.
 
 If you want to run this testing approach in your own project, start with the
 link:getting-started.html[Getting Started guide]: the ten-minute path from a Maven project to the first test on a
-bootable JAR. For the end-user documentation - how to run a test with the CDI extensions, configure the test resource
-libraries and write your own test resource - see the link:user-guide.html[User Guide]. For the WildFly Galleon layers
-the bootable JAR harnesses are provisioned with - which layer provides which subsystem - see the
-link:galleon-layers.html[Galleon layers cheat sheet].
+bootable JAR. For the end-user documentation - how to provision a bootable JAR, run a test with the CDI extensions,
+drive the server through the WildFly CLI and write your own test resource - see the link:user-guide.html[User Guide].
+For the reference of every test resource library - what it starts, its configuration and the clients its bean hands
+out - see the link:libraries.html[Library Extensions Guide]. For the WildFly Galleon layers the bootable JAR harnesses
+are provisioned with - which layer provides which subsystem - see the link:galleon-layers.html[Galleon layers cheat
+sheet].
 
 == Modules
 
