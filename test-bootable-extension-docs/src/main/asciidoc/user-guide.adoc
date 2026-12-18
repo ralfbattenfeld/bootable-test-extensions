@@ -552,3 +552,29 @@ check that the node the command runs on matches - a session keeps its node betwe
 * *Parallel builds clash.* Everything the resources bind is either picked by the operating system (`0`) or lives in
 the per-build `installDir`; a fixed `managementPort` or a fixed library port is the usual cause of two builds
 interfering.
+
+== Letting your AI agent integrate this project
+
+Everything this guide describes - how to provision the bootable JAR, how to choose the layers, how to write the
+`*IT`, how to wire the test resources - is also packaged as a **self-contained agent skill** in the
+[upstream repository](https://github.com/ralfbattenfeld/bootable-test-extensions), so an AI coding agent can do the
+integration for you. Copy it into your own repository:
+
+```bash
+cp -r .agent/skills/bootable-test <your-project>/.agent/skills/
+```
+
+Afterwards your agent follows the skill when a task asks to test a Jakarta EE application on a bootable JAR. It
+consists of the workflow body (`SKILL.md`) and four reference files it reads on demand:
+
+* `references/layer-selection.md` - which feature needs which Galleon layer, the proven layer sets of the migrated
+  examples and the full alphabetical layer list;
+* `references/libraries.md` - the thirteen ready-made test-resource libraries with their configuration properties,
+  bean APIs and marker files;
+* `references/annotation-reference.md` - every attribute of `@BootableExtension`, the `WildFlyCli` API,
+  `BootableRunner` and server reuse;
+* `references/worked-example.md` - the `ha-singleton-deployment` example end to end.
+
+Plus an `assets/` directory with the copy-paste templates of the two module POMs and the `*IT` skeleton, so the
+generated harness matches the known-good examples instead of being free-styled. The skill needs nothing from the
+upstream repository at runtime - the rendered documentation of this site is only the human-readable companion.

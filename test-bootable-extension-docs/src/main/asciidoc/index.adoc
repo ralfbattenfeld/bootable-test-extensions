@@ -20,7 +20,8 @@ out - see the link:libraries.html[Library Extensions Guide]. For the complete, w
 migrated WildFly quickstart example - the harness POM and the integration test of each one - see the
 link:examples.html[Quickstart Examples] page. For the WildFly Galleon layers the bootable JAR harnesses
 are provisioned with - which layer provides which subsystem - see the link:galleon-layers.html[Galleon layers cheat
-sheet].
+sheet]. If you let an AI coding agent do the integration for you, the same recipe ships as a copyable
+agent skill - see the last entry of the documentation list below.
 
 == Documentation
 
@@ -36,6 +37,17 @@ configuration properties and the clients its bean hands out.
 POM and the integration test of each one, with the mapping of the quickstart's manual steps onto the test.
 * link:galleon-layers.html[Galleon layers cheat sheet] - which Galleon layer provides which subsystem of the WildFly
 server.
+
+== AI assistant integration
+
+The integration recipe of this project - provisioning the bootable JAR, choosing the Galleon layers, writing the
+`*IT`, wiring the test resources - also ships as a **self-contained agent skill** in the
+[upstream repository](https://github.com/ralfbattenfeld/bootable-test-extensions): copy
+`.agent/skills/bootable-test` into your own repository (`cp -r .agent/skills/bootable-test <your-project>/.agent/skills/`)
+and your AI coding agent follows it when a task asks to test a Jakarta EE application on a bootable JAR. It carries the
+workflow plus four reference files - layer selection, the test-resource libraries, the annotation/API reference and a
+worked example - and the copy-paste templates of the module POMs and the test skeleton, so it needs nothing from the
+upstream repository at runtime.
 
 == Modules
 
