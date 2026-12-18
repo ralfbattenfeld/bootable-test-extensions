@@ -7,7 +7,12 @@
     <artifactId>test-bootable-extension</artifactId>
     <version>0.0.1</version>
     <packaging>pom</packaging>
-    <url>https://github.com</url>
+    <name>Bootable Test Extensions</name>
+    <description>JUnit 5 test extensions that start a WildFly bootable JAR in the same JVM as the test: no Docker,
+        no managed server, no manual CLI step. The project provides the extension API (@BootableExtension /
+        @BootableExtensions, BootableRunner, WildFlyCli), a CDI extension that starts ITestBootableExtension beans
+        of a deployment, and ready-made test resources for embedded brokers and stub servers.</description>
+    <url>https://github.com/ralfbattenfeld/bootable-test-extensions</url>
 
     <modules>
         <module>test-bootable-extension-cdi</module>
@@ -81,7 +86,7 @@
     <licenses>
         <license>
             <name>The Apache License, Version 2.0</name>
-            <url>https://apache.org</url>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
         </license>
     </licenses>
 
@@ -89,14 +94,14 @@
         <developer>
             <id>ralfbattenfeld</id>
             <name>Ralf Battenfeld</name>
-            <url>https://github.com</url>
+            <url>https://github.com/ralfbattenfeld</url>
         </developer>
     </developers>
 
     <scm>
-        <connection>scm:git:git://https://github.com</connection>
-        <developerConnection>scm:git:ssh://github.com:ralfbattenfeld/bootable-test-extensions.git</developerConnection>
-        <url>https://github.com</url>
+        <connection>scm:git:https://github.com/ralfbattenfeld/bootable-test-extensions.git</connection>
+        <developerConnection>scm:git:git@github.com:ralfbattenfeld/bootable-test-extensions.git</developerConnection>
+        <url>https://github.com/ralfbattenfeld/bootable-test-extensions</url>
     </scm>
 
     <dependencyManagement>
@@ -730,6 +735,8 @@
                                     <goal>sign</goal>
                                 </goals>
                                 <configuration>
+                                    <!-- The passphrase comes from the gpg.passphrase server of ~/.m2/settings.xml -->
+                                    <passphraseServerId>gpg.passphrase</passphraseServerId>
                                     <gpgArguments>
                                         <arg>--pinentry-mode</arg>
                                         <arg>loopback</arg>

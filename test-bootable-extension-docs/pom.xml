@@ -17,6 +17,11 @@
     <description>Documentation of the bootable test extension. This module builds no artifact of its own; it is a
         pom module that hosts the documentation of the extension modules and of the libraries they are tested with.</description>
 
+    <properties>
+        <!-- Documentation is not a release artifact: the docs module is left out of the Central deployment -->
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
     <build>
         <plugins>
             <!--
