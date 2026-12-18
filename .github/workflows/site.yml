@@ -10,14 +10,15 @@
 # modules, only the parent POM (which is why -am pulls in the reactor root). JDK 21 matches the rest of the
 # project's CI (maven.compiler.source/target in the root pom).
 #
-# DISABLED for automatic publishing until the project basics are finished: the push trigger below is
-# commented out, so pushes to main/master no longer deploy. A manual run (Actions -> site -> Run workflow)
-# still works in the meantime; re-enable by uncommenting the push trigger once the docs should go public.
+# The site is published when a release is published: the release trigger below fires on the release event, and
+# pushes to main/master deliberately do not deploy. A release checks out the release tag, so the {project-version}
+# attribute of the docs resolves to the released version in the published pages. A manual run (Actions -> site ->
+# Run workflow) remains possible for corrections between releases.
 name: site
 
 on:
-  # push:
-  #   branches: [ main, master ]
+  release:
+    types: [published]
   workflow_dispatch:
 
 # Holds the deployment permissions the Pages deploy needs; id-token authenticates the deploy-pages action.
