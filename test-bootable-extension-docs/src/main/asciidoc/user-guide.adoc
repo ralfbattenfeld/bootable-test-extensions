@@ -49,7 +49,7 @@ test JVM                                server JVM (bootable JAR)
 
 Import the BOM first so the versions of the modules and of the WildFly / Jakarta EE stack are declared once:
 
-[source,xml,subs="attributes"]
+[source,xml,subs="specialcharacters,attributes"]
 ----
 <dependencyManagement>
     <dependencies>

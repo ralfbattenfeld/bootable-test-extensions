@@ -32,7 +32,7 @@ project once (`mvn clean install` at its root) so the BOM and the extension modu
 Import the BOM first, so the versions of the extension modules and of the stack they are built against are declared
 once:
 
-[source,xml,subs="attributes"]
+[source,xml,subs="specialcharacters,attributes"]
 ----
 <dependencyManagement>
     <dependencies>

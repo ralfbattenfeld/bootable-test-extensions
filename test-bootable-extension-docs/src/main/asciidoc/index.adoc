@@ -46,7 +46,7 @@ Declare the versions of the extension and of the WildFly / Jakarta EE stack once
 
 The version of the snippet is the version of this build, written into it by the AsciiDoc attributes of the plugin:
 
-[source,xml,subs="attributes"]
+[source,xml,subs="specialcharacters,attributes"]
 ----
 <dependencyManagement>
     <dependencies>
