@@ -20,6 +20,19 @@ out - see the link:libraries.html[Library Extensions Guide]. For the WildFly Gal
 are provisioned with - which layer provides which subsystem - see the link:galleon-layers.html[Galleon layers cheat
 sheet].
 
+== Documentation
+
+The documentation of the extension is split into these pages:
+
+* link:getting-started.html[Getting Started guide] - the ten-minute path from a Maven project to the first test on a
+bootable JAR.
+* link:user-guide.html[User Guide] - the end-user documentation: how to provision a bootable JAR, run a test with the
+CDI extensions, drive the server through the WildFly CLI and run a bootable JAR outside JUnit.
+* link:libraries.html[Library Extensions Guide] - the reference of every test resource library: what it starts, its
+configuration properties and the clients its bean hands out.
+* link:galleon-layers.html[Galleon layers cheat sheet] - which Galleon layer provides which subsystem of the WildFly
+server.
+
 == Modules
 
 [cols="1,2"]
