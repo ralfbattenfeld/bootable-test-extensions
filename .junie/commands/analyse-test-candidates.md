@@ -3,7 +3,7 @@ description: Analyses the project's tests read-only and lists the migration cand
 allowPromptArgument: true
 ---
 
-Read `.agent/skills/bootable-test/SKILL.md` and apply its **Analysis mode — the migration candidate list**
+Read `.agents/skills/bootable-test/SKILL.md` and apply its **Analysis mode — the migration candidate list**
 section to the scope described below. This is a read-only analysis: do not change any file.
 
 Scope: $prompt

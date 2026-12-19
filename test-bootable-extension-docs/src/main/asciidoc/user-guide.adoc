@@ -561,7 +561,7 @@ Everything this guide describes - how to provision the bootable JAR, how to choo
 integration for you. Copy it into your own repository:
 
 ```bash
-cp -r .agent/skills/bootable-test <your-project>/.agent/skills/
+cp -r .agents/skills/bootable-test <your-project>/.agents/skills/
 ```
 
 Afterwards your agent follows the skill when a task asks to test a Jakarta EE application on a bootable JAR. It

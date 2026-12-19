@@ -162,35 +162,35 @@ The extension modules can then be declared as `<dependency>` without a version.
 
 The integration recipe of this project — provisioning the bootable JAR, choosing the Galleon layers, writing the
 `*IT`, wiring the test resources — ships as a **self-contained agent skill** under
-[`.agent/skills/bootable-test/`](.agent/skills/bootable-test/SKILL.md): the workflow body, four reference files
+[`.agents/skills/bootable-test/`](.agents/skills/bootable-test/SKILL.md): the workflow body, four reference files
 (layer selection, the test-resource libraries, the annotation/API reference, a worked example) and the
 copy-paste templates of the two module POMs and the `*IT` skeleton. It needs nothing from this repository at
 runtime.
 
 Pick the option that matches the agent tooling of your project:
 
-**Option 1 — Agent Skills standard (`.agent/skills/`), the recommended default.** The shared cross-agent
+**Option 1 — Agent Skills standard (`.agents/skills/`), the recommended default.** The shared cross-agent
 convention (read by Junie, Claude Code and other runtimes); one copy works for most setups:
 
 ```bash
-cp -r .agent/skills/bootable-test <your-project>/.agent/skills/
+cp -r .agents/skills/bootable-test <your-project>/.agents/skills/
 ```
 
 **Option 2 — Claude Code native path.** Claude Code auto-discovers skills under `.claude/skills/`:
 
 ```bash
 mkdir -p <your-project>/.claude/skills
-cp -r .agent/skills/bootable-test <your-project>/.claude/skills/
+cp -r .agents/skills/bootable-test <your-project>/.claude/skills/
 ```
 
 **Option 3 — GitHub Copilot via an instruction pointer.** For Copilot, drop a pointer file so the agent reads the
 skill from wherever you keep it — a `.github/copilot-instructions.md` containing e.g. *"Read
-`.agent/skills/bootable-test/SKILL.md` and follow its workflow when migrating an application to bootable-JAR
+`.agents/skills/bootable-test/SKILL.md` and follow its workflow when migrating an application to bootable-JAR
 integration tests."* This repository uses the same pattern for itself.
 
 **Option 4 — Any other agent (Cursor, Codex, Windsurf, ...).** Copy the whole package and add a one-liner to
 whatever instructions file the tool reads (`.cursor/rules`, `AGENTS.md`, ...): *"When asked to integrate
-bootable-test-extensions, read `.agent/skills/bootable-test/SKILL.md` and follow it step by step."*
+bootable-test-extensions, read `.agents/skills/bootable-test/SKILL.md` and follow it step by step."*
 
 Once the skill is in place, plain prompts trigger it — for example *"Migrate my application to run as an
 integration test on a WildFly bootable JAR"*, or an **analysis request**: *"Analyse the application and list the
@@ -271,7 +271,7 @@ Required repository secrets (Settings → Secrets and variables → Actions):
 
 ```
 .
-├── .agent/skills/bootable-test/    # the self-contained agent skill (SKILL.md + references + assets)
+├── .agents/skills/bootable-test/   # the self-contained agent skill (SKILL.md + references + assets)
 ├── .claude/skills/bootable-test/   # pointer stub for Claude Code
 ├── .github/copilot-instructions.md # instructions for GitHub Copilot
 ├── config/                          # Eclipse formatter config used by the build

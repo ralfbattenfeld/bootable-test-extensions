@@ -4,7 +4,7 @@ description: Migrates a WildFly or Jakarta EE application (or a WildFly quicksta
 ---
 
 This is a pointer stub. The complete, self-contained `bootable-test` skill lives at
-`.agent/skills/bootable-test/` in this repository — read `.agent/skills/bootable-test/SKILL.md` and follow it,
+`.agents/skills/bootable-test/` in this repository — read `.agents/skills/bootable-test/SKILL.md` and follow it,
 including its `references/` and `assets/` directories. If this repository is not the project root, the canonical
 copy is at
-<https://github.com/ralfbattenfeld/bootable-test-extensions/tree/main/.agent/skills/bootable-test>.
+<https://github.com/ralfbattenfeld/bootable-test-extensions/tree/main/.agents/skills/bootable-test>.

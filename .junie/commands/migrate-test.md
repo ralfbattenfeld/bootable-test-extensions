@@ -3,7 +3,7 @@ description: Migrates an application (or a WildFly quickstart) to integration te
 allowPromptArgument: true
 ---
 
-Read `.agent/skills/bootable-test/SKILL.md` and follow its workflow step by step to migrate the application
+Read `.agents/skills/bootable-test/SKILL.md` and follow its workflow step by step to migrate the application
 described below to integration testing on a WildFly bootable JAR.
 
 Target: $prompt

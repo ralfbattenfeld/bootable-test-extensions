@@ -6,7 +6,7 @@ This repository provides JUnit 5 test extensions that run WildFly bootable JARs 
 ## Adopting this project in a repository: the `bootable-test` skill
 
 The complete integration recipe ships as a self-contained agent skill at
-[`.agent/skills/bootable-test/`](../.agent/skills/bootable-test/SKILL.md):
+[`.agents/skills/bootable-test/`](../.agents/skills/bootable-test/SKILL.md):
 
 - `SKILL.md` — the workflow: gather the application's facts, provision the bootable JAR with the minimal Galleon
   layers (two-module pattern), write the `*IT`, wire test resources, run and verify; plus the known pitfalls. Its
@@ -23,11 +23,11 @@ The complete integration recipe ships as a self-contained agent skill at
 
 When a task in this repository asks to test a WildFly / Jakarta EE application on a bootable JAR, to migrate a
 WildFly quickstart into a `test-bootable-examples` module, or to list the migration candidates of a project's
-tests, read `.agent/skills/bootable-test/SKILL.md` and follow it.
+tests, read `.agents/skills/bootable-test/SKILL.md` and follow it.
 The published documentation is at <https://ralfbattenfeld.github.io/bootable-test-extensions/>.
 
 ## Repository conventions
 
 - The recipe for adding a new example module under `test-bootable-examples/` is `AGENTS.md` in the root.
-- The skill under `.agent/skills/bootable-test/` mirrors `AGENTS.md` and the documentation pages; when the recipe
+- The skill under `.agents/skills/bootable-test/` mirrors `AGENTS.md` and the documentation pages; when the recipe
   changes (new layers, new libraries, changed conventions), update the skill in the same change.

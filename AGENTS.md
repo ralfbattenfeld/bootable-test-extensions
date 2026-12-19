@@ -11,7 +11,7 @@ quickstart and run it as an integration test (`*IT`) on a bootable JAR provision
 quickstart needs — no Docker, no managed server, no manual CLI step. This file is the recipe for that task.
 
 The same recipe ships as a **distributable agent skill** for consumer projects under
-`.agent/skills/bootable-test/` (workflow body, `references/` distilled from the docs pages and the cheat sheet,
+`.agents/skills/bootable-test/` (workflow body, `references/` distilled from the docs pages and the cheat sheet,
 `assets/` mirroring `test-bootable-examples/template/`). When a change alters the recipe — new layers, a new library,
 changed conventions, new examples — update the skill in the same change; the skill must never contradict this file.
 

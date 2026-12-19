@@ -43,7 +43,7 @@ server.
 The integration recipe of this project - provisioning the bootable JAR, choosing the Galleon layers, writing the
 `*IT`, wiring the test resources - also ships as a **self-contained agent skill** in the
 [upstream repository](https://github.com/ralfbattenfeld/bootable-test-extensions): copy
-`.agent/skills/bootable-test` into your own repository (`cp -r .agent/skills/bootable-test <your-project>/.agent/skills/`)
+`.agents/skills/bootable-test` into your own repository (`cp -r .agents/skills/bootable-test <your-project>/.agents/skills/`)
 and your AI coding agent follows it when a task asks to test a Jakarta EE application on a bootable JAR. It carries the
 workflow plus four reference files - layer selection, the test-resource libraries, the annotation/API reference and a
 worked example - and the copy-paste templates of the module POMs and the test skeleton, so it needs nothing from the
