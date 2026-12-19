@@ -37,7 +37,7 @@ class WildFlyCliIT {
     static final int MANAGEMENT_PORT = 9990;
 
     /** The deployment of this module, embedded by wildfly-maven-plugin into the bootable JAR. */
-    private static final String DEPLOYMENT_NAME = "test-bootable-extension-runtime-0.0.1.jar";
+    private static final String DEPLOYMENT_NAME = "test-bootable-extension-runtime-0.0.2.jar";
 
     @Test
     @Order(1)

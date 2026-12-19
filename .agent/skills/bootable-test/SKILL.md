@@ -17,7 +17,7 @@ act on; this body is the workflow.
 
 ## The project at a glance
 
-Maven coordinates: groupId `io.github.ralfbattenfeld`, latest release `0.0.1` (check Maven Central for newer).
+Maven coordinates: groupId `io.github.ralfbattenfeld`, latest release `0.0.2` (check Maven Central for newer).
 Java 21+, Maven 3.9+. The modules a consumer project uses:
 
 | Artifact | What it is | When to use |
@@ -132,7 +132,7 @@ mvn clean verify -pl <harness-module> -am   # the subset, -am builds the require
 Success: BUILD SUCCESS, the failsafe report of the harness module shows `errors="0" failures="0"`, and the harness
 produces `target/<name>-harness-bootable.jar`. Ports 8080 (HTTP) and 9990 (management) must be free; the first run
 provisions the server (downloads the Galleon feature pack) and takes a while. When building a single module with
-`-pl` **without** `-am`, the sibling `0.0.1` artifacts must already be installed (`mvn install`) — otherwise Maven
+`-pl` **without** `-am`, the sibling `0.0.2` artifacts must already be installed (`mvn install`) — otherwise Maven
 looks for them on Central and fails.
 
 ## Pitfalls
