@@ -1,0 +1,179 @@
+# Releases to Maven Central when a version tag is pushed:
+#   the tag v<X.Y.Z> must carry the same version as the root POM; the workflow then builds the release
+#   with the `release` profile (sources + javadoc jars, GPG signing, upload to the Central Portal via the
+#   central-publishing-maven-plugin) and creates the GitHub Release on the tag.
+#
+# The manual half of a release stays exactly two commands - the version bump and the tag push:
+#   mvn versions:set -DnewVersion=X.Y.Z -DgenerateBackupPoms=false
+#   (sweep the references the check lists, commit, push)  &&  git tag vX.Y.Z && git push origin vX.Y.Z
+# Everything after the tag push is unattended.
+#
+# Required repository secrets (Settings -> Secrets and variables -> Actions):
+#   GPG_PRIVATE_KEY   the armored private signing key (gpg --armor --export-secret-keys <key-id>)
+#   GPG_PASSPHRASE    the passphrase of that key - becomes the gpg.passphrase server of the generated
+#                     settings.xml, which the maven-gpg-plugin reads through its passphraseServerId
+#   CENTRAL_USERNAME  the Central Portal user token username (the `central` server)
+#   CENTRAL_TOKEN     the Central Portal user token password
+#
+# Notes about this project's build that shape this workflow:
+# - The tests are not run here (-DskipTests): the build workflow verifies the same commit on every push
+#   to main and the tag is expected to point at such a commit, so a second run of the bootable-JAR
+#   integration tests would double the release time without adding signal. The static analysis (the
+#   formatter validation, PMD, SpotBugs) still runs, and so does the version-reference check.
+# - test-bootable-examples is out of the reactor: the module carries maven.deploy.skip=true (the copied
+#   quickstart sources are not published), and its only build cost is the WildFly bootable-JAR
+#   provisioning that exists for the integration tests - which are skipped here anyway.
+# - The GitHub Release is created with the workflow's own token; a release published with that token
+#   does not trigger other workflows, so the site.yml release trigger would stay silent. The last step
+#   therefore dispatches the site workflow explicitly against the tag - the same checkout the release
+#   trigger would have done, so {project-version} in the docs resolves to the released version.
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+# contents: write creates the GitHub Release; actions: write dispatches the site workflow.
+permissions:
+  contents: write
+  actions: write
+
+# One run per tag: a second push of the same tag waits for the first instead of racing it - deploying
+# the same version to the Central Portal twice is rejected anyway (versions are immutable once published).
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Maven Central
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          # Caches the local Maven repository between runs keyed by the POMs, like the build workflow.
+          cache: maven
+
+      - name: Validate the tag against the project version
+        # The version a tag carries must be the version of the root POM at that commit, and it must be a
+        # release version - the Central Portal rejects SNAPSHOTs, and once a version is published it is
+        # immutable, so a mismatching tag must fail here and not half-way through the upload.
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version="$(bash scripts/project-version.sh)"
+          if [[ ! "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::tag ${GITHUB_REF_NAME} is not a release version tag (expected v<X.Y.Z>)"
+              exit 1
+          fi
+          if [[ "$tag" != "$version" ]]; then
+              echo "::error::tag ${GITHUB_REF_NAME} carries version $tag, but the root POM says $version"
+              exit 1
+          fi
+          echo "Releasing version $tag"
+
+      - name: Check the version references
+        # The same gate as the build workflow: the references versions:set cannot touch (the *IT jar-name
+        # constants, the doc and skill snippets) must all carry the released version.
+        run: bash scripts/check-version-references.sh
+
+      - name: Check the release secrets
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_TOKEN: ${{ secrets.CENTRAL_TOKEN }}
+        run: |
+          missing=()
+          [[ -n "$GPG_PRIVATE_KEY" ]] || missing+=(GPG_PRIVATE_KEY)
+          [[ -n "$GPG_PASSPHRASE" ]] || missing+=(GPG_PASSPHRASE)
+          [[ -n "$CENTRAL_USERNAME" ]] || missing+=(CENTRAL_USERNAME)
+          [[ -n "$CENTRAL_TOKEN" ]] || missing+=(CENTRAL_TOKEN)
+          if ((${#missing[@]})); then
+              echo "::error::missing repository secrets: ${missing[*]}"
+              exit 1
+          fi
+
+      - name: Import the GPG signing key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          gpg --batch --no-tty --import <<< "$GPG_PRIVATE_KEY"
+          gpg --list-secret-keys --keyid-format short
+
+      - name: Write the Maven settings
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_TOKEN: ${{ secrets.CENTRAL_TOKEN }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          # The two servers the release profile needs: the Central Portal credentials of the
+          # central-publishing-maven-plugin (publishingServerId=central) and the GPG passphrase the
+          # maven-gpg-plugin reads through its passphraseServerId=gpg.passphrase. The file lives in
+          # the runner temp directory, outside the workspace, and is never echoed.
+          cat > "$RUNNER_TEMP/ci-settings.xml" <<EOF
+          <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">
+            <servers>
+              <server>
+                <id>central</id>
+                <username>$CENTRAL_USERNAME</username>
+                <password>$CENTRAL_TOKEN</password>
+              </server>
+              <server>
+                <id>gpg.passphrase</id>
+                <password>$GPG_PASSPHRASE</password>
+              </server>
+            </servers>
+          </settings>
+          EOF
+
+      - name: Deploy to the Central Portal
+        # clean deploy -Prelease runs the whole release lifecycle: package (plus the static analysis),
+        # sources and javadoc jars, GPG signing at verify, upload at deploy. The version was published
+        # to the portal only by this step - if it fails after a partial upload, the portal deployment
+        # page shows what landed; versions are immutable once published, so a retry needs the bundle
+        # completed, not a new version.
+        #
+        # The examples are out of the reactor: Maven's -pl exclusion does not cascade from the
+        # aggregator to its children, so every module path below test-bootable-examples is excluded -
+        # derived from the POMs themselves, so a new example needs no workflow change.
+        run: |
+          exclusions="$(find test-bootable-examples -name pom.xml | sed 's|/pom.xml$||; s|^|!|' | paste -sd, -)"
+          mvn -B -ntp -s "$RUNNER_TEMP/ci-settings.xml" clean deploy -Prelease \
+            -pl "$exclusions" -DskipTests
+
+  github-release:
+    name: Create the GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: deploy
+
+    steps:
+      - name: Create the release on the tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Idempotent: a re-run of the workflow after a later failure finds the release already there.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+              echo "Release $GITHUB_REF_NAME already exists"
+          else
+              gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+          fi
+
+      - name: Republish the documentation site
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # The site workflow's release trigger does not fire for a release created with the workflow
+          # token, so dispatch it explicitly against the tag; the site workflow checks out that ref,
+          # which renders the docs at the released version. The site publishes asynchronously - the
+          # run shows under Actions -> site.
+          gh workflow run site.yml --ref "$GITHUB_REF_NAME"

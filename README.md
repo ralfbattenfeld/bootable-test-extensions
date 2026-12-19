@@ -200,6 +200,34 @@ mvn -pl test-bootable-extension-docs package
 # target/generated-docs/index.html
 ```
 
+## Releasing
+
+A release is a version bump and a tag push - everything after that is automated by
+[`.github/workflows/release.yml`](.github/workflows/release.yml):
+
+```bash
+mvn versions:set -DnewVersion=X.Y.Z -DgenerateBackupPoms=false
+bash scripts/check-version-references.sh    # fails and lists the references versions:set cannot touch
+# update the listed references, then commit and push
+
+git tag vX.Y.Z && git push origin vX.Y.Z    # triggers the release workflow
+```
+
+Pushing the tag `vX.Y.Z` (which must carry the same version as the root POM) runs the release workflow:
+it re-runs the version-reference check, imports the GPG signing key, deploys to the Central Portal with
+`mvn clean deploy -Prelease` (sources + javadoc jars, signing, upload), creates the GitHub Release on the
+tag and republishes the documentation site against the tag. The tests are not re-run there - the build
+workflow verifies the same commit on every push to `main`.
+
+Required repository secrets (Settings → Secrets and variables → Actions):
+
+| Secret | Content |
+| --- | --- |
+| `GPG_PRIVATE_KEY` | the armored private signing key (`gpg --armor --export-secret-keys <key-id>`) |
+| `GPG_PASSPHRASE` | the passphrase of that key |
+| `CENTRAL_USERNAME` | the Central Portal user token username |
+| `CENTRAL_TOKEN` | the Central Portal user token password |
+
 ## Project layout
 
 ```
@@ -208,6 +236,7 @@ mvn -pl test-bootable-extension-docs package
 ├── .claude/skills/bootable-test/   # pointer stub for Claude Code
 ├── .github/copilot-instructions.md # instructions for GitHub Copilot
 ├── config/                          # Eclipse formatter config used by the build
+├── scripts/                         # release helpers: the project version and the version-reference check
 ├── test-bootable-examples/          # the migrated WildFly quickstarts and their harness modules
 ├── test-bootable-extension-bom/     # Bill of Materials
 ├── test-bootable-extension-cdi/     # CDI portable extension for ITestBootableExtension beans

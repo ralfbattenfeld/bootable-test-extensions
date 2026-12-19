@@ -13,13 +13,20 @@
 # The site is published when a release is published: the release trigger below fires on the release event, and
 # pushes to main/master deliberately do not deploy. A release checks out the release tag, so the {project-version}
 # attribute of the docs resolves to the released version in the published pages. A manual run (Actions -> site ->
-# Run workflow) remains possible for corrections between releases.
+# Run workflow) remains possible for corrections between releases - it can build any branch or tag via its
+# `ref` input; the release workflow dispatches it against the tag it just released, because a release created
+# with the workflow token does not trigger this workflow's release trigger.
 name: site
 
 on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch or tag to build the documentation from (empty: the dispatched ref)'
+        required: false
+        default: ''
 
 # Holds the deployment permissions the Pages deploy needs; id-token authenticates the deploy-pages action.
 permissions:
@@ -40,6 +47,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # The ref a manual dispatch selected (the release workflow dispatches this workflow against
+          # the release tag); an empty input falls back to the dispatched ref, which for the release
+          # trigger is the release tag - both render the docs at the version being released.
+          ref: ${{ inputs.ref || github.ref }}
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4

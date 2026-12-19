@@ -37,6 +37,12 @@ jobs:
           # and the library dependencies are only downloaded when the build setup actually changed.
           cache: maven
 
+      - name: Check the version references
+        # The version bump (mvn versions:set) rewrites the POMs but not the references baked into the *IT
+        # constants, the docs and the skill assets; this check fails the build when any of them still
+        # carries another version (scripts/check-version-references.sh documents the shapes it checks).
+        run: bash scripts/check-version-references.sh
+
       - name: Build and verify
         # -U forces Maven to retry artifacts whose download failed earlier: the cached Maven repository of
         # setup-java is keyed by the POMs and never invalidated by a flaky run, so a "not found" marker cached
