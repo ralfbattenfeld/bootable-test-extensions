@@ -9,7 +9,9 @@ The complete integration recipe ships as a self-contained agent skill at
 [`.agent/skills/bootable-test/`](../.agent/skills/bootable-test/SKILL.md):
 
 - `SKILL.md` — the workflow: gather the application's facts, provision the bootable JAR with the minimal Galleon
-  layers (two-module pattern), write the `*IT`, wire test resources, run and verify; plus the known pitfalls.
+  layers (two-module pattern), write the `*IT`, wire test resources, run and verify; plus the known pitfalls. Its
+  analysis mode answers migration-candidate questions (which tests are already bootable-JAR based, which are
+  embedded-container tests such as openejb-junit, which test-resource libraries they need).
 - `references/layer-selection.md` — the feature → layer decision table, the proven layer sets of the five migrated
   quickstarts, and the full layer list (verified against `wildfly-galleon-pack:42.0.0.Final`).
 - `references/libraries.md` — every test-resource library: configuration properties, bean API, wiring modes.
@@ -19,8 +21,9 @@ The complete integration recipe ships as a self-contained agent skill at
 - `assets/` — copy-paste templates: the two module POMs, the harness `web.xml`, the `*IT` skeleton, the example
   README.
 
-When a task in this repository asks to test a WildFly / Jakarta EE application on a bootable JAR, or to migrate a
-WildFly quickstart into a `test-bootable-examples` module, read `.agent/skills/bootable-test/SKILL.md` and follow it.
+When a task in this repository asks to test a WildFly / Jakarta EE application on a bootable JAR, to migrate a
+WildFly quickstart into a `test-bootable-examples` module, or to list the migration candidates of a project's
+tests, read `.agent/skills/bootable-test/SKILL.md` and follow it.
 The published documentation is at <https://ralfbattenfeld.github.io/bootable-test-extensions/>.
 
 ## Repository conventions

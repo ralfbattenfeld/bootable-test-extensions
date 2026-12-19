@@ -1,6 +1,6 @@
 ---
 name: bootable-test
-description: Migrates a WildFly or Jakarta EE application (or a WildFly quickstart) to integration testing on a WildFly bootable JAR with the bootable-test-extensions JUnit 5 runner — provisioning the server with the minimal Galleon layers, writing the *IT that deploys and asserts, and wiring embedded test resources (broker, database, HTTP stub, LDAP, ...). Use when the user wants to test a Jakarta EE deployment without Docker or a managed server, add @BootableExtension tests, provision a bootable JAR, choose Galleon layers, or set up embedded test resources for a deployment.
+description: Migrates a WildFly or Jakarta EE application (or a WildFly quickstart) to integration testing on a WildFly bootable JAR with the bootable-test-extensions JUnit 5 runner — provisioning the server with the minimal Galleon layers, writing the *IT that deploys and asserts, and wiring embedded test resources (broker, database, HTTP stub, LDAP, ...). Also analyses an existing project and lists the test-migration candidates (already bootable-JAR based, embedded-container tests such as openejb-junit that assemble the deployment, and the test-resource libraries they would need). Use when the user wants to test a Jakarta EE deployment without Docker or a managed server, add @BootableExtension tests, provision a bootable JAR, choose Galleon layers, set up embedded test resources for a deployment, or assess which tests are migration candidates.
 ---
 
 # Integration testing on a WildFly bootable JAR
@@ -17,7 +17,8 @@ act on; this body is the workflow.
 
 ## The project at a glance
 
-Maven coordinates: groupId `io.github.ralfbattenfeld`, latest release `0.0.2` (check Maven Central for newer).
+Maven coordinates: groupId `io.github.ralfbattenfeld` (check Maven Central for the latest release; the POMs
+and snippets shipped with this skill carry the project version they were cut from).
 Java 21+, Maven 3.9+. The modules a consumer project uses:
 
 | Artifact | What it is | When to use |
@@ -26,6 +27,26 @@ Java 21+, Maven 3.9+. The modules a consumer project uses:
 | `test-bootable-extension-bom` | BOM importing the extension and stack versions | Recommended, dependencyManagement import |
 | `test-bootable-extension-cdi` | CDI portable extension that starts `ITestBootableExtension` beans of a deployment | Only when the deployment itself carries test resources (see step 4) |
 | `test-bootable-library-*` | 13 ready-made test resources (ActiveMQ, Artemis, Derby, H2, Kafka, Kafka-ToxiProxy, LDAP, MongoDB, MockWebServer, OAuth2, OpenTelemetry, Redis, WireMock) | Only when the test needs a broker / database / stub |
+
+## Analysis mode — the migration candidate list
+
+Before migrating anything, you can be asked to **analyse** a project instead: scan its build and test sources and
+report which tests are candidates for the bootable-JAR approach, without changing any file. For every test (or per
+module, when the tests are grouped into scenarios) the report answers three questions:
+
+| Column | How to decide it |
+| --- | --- |
+| **a) Bootable-JAR based?** | Already migrated: the test class carries `@BootableExtension(s)` (the project depends on `test-bootable-extension-core`) or the module provisions a bootable JAR (`wildfly-maven-plugin` with `bootable-jar=true`). These rows are done — no migration needed. |
+| **b) Embedded-container test assembling the deployment?** | The prime migration candidates: a test that runs an in-JVM container and builds the deployment programmatically — openejb-junit (`OpenEJBRunner`, OpenEJB `@Deployment` archives), Arquillian embedded (`@ArquillianResources`, embedded container), Weld SE (`@Container`), TomEE embedded, or plain in-JUnit container bootstrapping. These assert against a container that is not the real server — exactly what the bootable JAR replaces. |
+| **c) Library extensions required?** | Map the external services the deployment talks to (JMS broker, database, third-party HTTP API, LDAP directory, tracing collector, cache, ...) to the test resource libraries (`references/libraries.md`): name the library and the wiring mode (A — resource in the server JVM, or B — resource in the test JVM), or "none — pure HTTP/log/management assertions". |
+
+How to scan: the `*Test` / `*IT` / `*TestCase` sources under each module's `src/test`; the POMs — embedded-container
+and test-framework dependencies (`org.apache.openejb:openejb-junit`, `openejb-container`, `arquillian-*`,
+`weld-se-*`, `tomee-embedded`, ...) versus `test-bootable-extension-*` — and the step-1 facts about what the
+application uses. Deliver a table (test class | module | a) bootable-based | b) embedded test + framework |
+c) libraries required) plus a one-line migration note per candidate: which layers it would need and which manual
+steps its `*IT` would have to replay. Analysis is read-only; when the user then wants a candidate migrated, follow
+the workflow below.
 
 ## Workflow
 

@@ -49,7 +49,7 @@ class BootableJarStartIT {
     static final int MANAGEMENT_PORT = 9990;
 
     /** The deployment of this module, embedded by wildfly-maven-plugin into the bootable JAR. */
-    private static final String DEPLOYMENT_NAME = "test-bootable-extension-runtime-0.0.2.jar";
+    private static final String DEPLOYMENT_NAME = "test-bootable-extension-runtime-0.0.3-SNAPSHOT.jar";
 
     private static final Path SERVER_LOG = Path.of(INSTALL_DIR, "standalone", "log", "server.log");
 

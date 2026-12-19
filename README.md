@@ -148,7 +148,7 @@ Declare the versions of the extension and of the WildFly / Jakarta EE stack once
         <dependency>
             <groupId>io.github.ralfbattenfeld</groupId>
             <artifactId>test-bootable-extension-bom</artifactId>
-            <version>0.0.2</version>
+            <version>0.0.3-SNAPSHOT</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>
@@ -158,7 +158,7 @@ Declare the versions of the extension and of the WildFly / Jakarta EE stack once
 
 The extension modules can then be declared as `<dependency>` without a version.
 
-## AI assistant skill
+## Integrating with your AI agent
 
 The integration recipe of this project — provisioning the bootable JAR, choosing the Galleon layers, writing the
 `*IT`, wiring the test resources — ships as a **self-contained agent skill** under
@@ -167,16 +167,41 @@ The integration recipe of this project — provisioning the bootable JAR, choosi
 copy-paste templates of the two module POMs and the `*IT` skeleton. It needs nothing from this repository at
 runtime.
 
-Adopting this project in your own repository is then a copy:
+Pick the option that matches the agent tooling of your project:
+
+**Option 1 — Agent Skills standard (`.agent/skills/`), the recommended default.** The shared cross-agent
+convention (read by Junie, Claude Code and other runtimes); one copy works for most setups:
 
 ```bash
-cp -r .agent/skills/bootable-test <your-project>/.agent/skills/    # or your agent runtime's skill directory
+cp -r .agent/skills/bootable-test <your-project>/.agent/skills/
 ```
 
-and your coding agent follows the skill when a task asks to test a Jakarta EE application on a bootable JAR. In this
-repository the skill is discoverable through the agent conventions: `.claude/skills/bootable-test/SKILL.md` points
-at it for Claude Code, `.github/copilot-instructions.md` for GitHub Copilot, and `AGENTS.md` (the example-migration
-recipe) references it too.
+**Option 2 — Claude Code native path.** Claude Code auto-discovers skills under `.claude/skills/`:
+
+```bash
+mkdir -p <your-project>/.claude/skills
+cp -r .agent/skills/bootable-test <your-project>/.claude/skills/
+```
+
+**Option 3 — GitHub Copilot via an instruction pointer.** For Copilot, drop a pointer file so the agent reads the
+skill from wherever you keep it — a `.github/copilot-instructions.md` containing e.g. *"Read
+`.agent/skills/bootable-test/SKILL.md` and follow its workflow when migrating an application to bootable-JAR
+integration tests."* This repository uses the same pattern for itself.
+
+**Option 4 — Any other agent (Cursor, Codex, Windsurf, ...).** Copy the whole package and add a one-liner to
+whatever instructions file the tool reads (`.cursor/rules`, `AGENTS.md`, ...): *"When asked to integrate
+bootable-test-extensions, read `.agent/skills/bootable-test/SKILL.md` and follow it step by step."*
+
+Once the skill is in place, plain prompts trigger it — for example *"Migrate my application to run as an
+integration test on a WildFly bootable JAR"*, or an **analysis request**: *"Analyse the application and list the
+candidates for bootable-test test cases — which are already bootable-JAR based, which are embedded-container
+tests (e.g. openejb-junit) that assemble the deployment, and which test-resource libraries they would need."*
+The skill's analysis mode turns that into the candidate report (see the workflow body of the SKILL.md).
+
+In this repository the skill is discoverable through the agent conventions: `.claude/skills/bootable-test/SKILL.md`
+points at it for Claude Code, `.github/copilot-instructions.md` for GitHub Copilot, and `AGENTS.md` (the
+example-migration recipe) references it too. The skill is versioned with the release (its asset POMs carry that
+version), so re-copy it after upgrading to a newer release.
 
 ## Building and testing
 
