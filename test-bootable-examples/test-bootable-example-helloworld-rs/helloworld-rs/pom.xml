@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-example-helloworld-rs</artifactId>
+        <version>0.0.3-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>helloworld-rs</artifactId>
+    <packaging>war</packaging>
+
+    <name>Quickstart helloworld-rs (application)</name>
+    <description>The application of the WildFly quickstart helloworld-rs, sources unchanged: a Jakarta REST
+        application whose /rest/HelloWorld endpoint answers "Hello World!", reached from the index page of the WAR
+        by its meta refresh. The integration test of the harness module deploys this WAR onto the bootable server
+        and asserts that the endpoint really answers.</description>
+
+    <build>
+        <!-- The context root of the WAR - and thus the URL the integration test calls - follows the name of
+             the quickstart: /helloworld-rs, without the version suffix of the default name -->
+        <finalName>helloworld-rs</finalName>
+
+        <plugins>
+            <!--
+                The quickstart is a JAX-RS application without a web.xml - the war plugin of the quickstart's own
+                parent tolerates the missing descriptor; this build says it explicitly.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <configuration>
+                    <failOnMissingWebXml>false</failOnMissingWebXml>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <dependencies>
+        <!-- The dependency list of the quickstart, all provided by the server (the versions come from the
+             wildfly-ee-with-tools BOM import of the aggregator): the Jakarta REST API the sources compile
+             against; the server provides it at runtime through the jaxrs layer of the bootable JAR -->
+        <dependency>
+            <groupId>jakarta.ws.rs</groupId>
+            <artifactId>jakarta.ws.rs-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+</project>

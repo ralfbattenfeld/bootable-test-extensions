@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-examples</artifactId>
+        <version>0.0.3-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>test-bootable-example-ejb-multi-server</artifactId>
+    <packaging>pom</packaging>
+
+    <name>Quickstart ejb-multi-server</name>
+    <description>Aggregator of the example for the WildFly quickstart ejb-multi-server: enterprise beans that one
+        application calls on ANOTHER server over remote EJB. The application module keeps the quickstart's sources
+        unchanged and builds the three EARs; the harness module provisions the bootable JAR and runs the integration
+        test that boots three standalone servers from it and replays the quickstart's domain setup through the CLI.</description>
+
+    <modules>
+        <!-- The quickstart application, sources unchanged: app-one, app-two and app-main, each packaged as an EAR -->
+        <module>ejb-multi-server</module>
+        <!-- The bootable JAR (a WildFly server provisioned with the layers the quickstart needs) and the integration
+             test that starts three servers from it and drives the cross-server EJB invocation -->
+        <module>ejb-multi-server-harness</module>
+    </modules>
+
+    <dependencyManagement>
+        <dependencies>
+            <!--
+                The BOM the quickstart's own root pom imports: it manages every dependency the application modules
+                compile against - the Jakarta EE APIs (jakarta.ejb-api, jakarta.faces-api, jakarta.enterprise.cdi-api,
+                jakarta.annotation-api) AND the JBoss artifacts the quickstart uses (org.jboss.logging:jboss-logging,
+                org.jboss.ejb3:jboss-ejb3-ext-api, org.slf4j:slf4j-api) - so the application modules need no versions
+                of their own. The import replaces the quickstart's, at the WildFly version this repository builds on.
+            -->
+            <dependency>
+                <groupId>org.wildfly.bom</groupId>
+                <artifactId>wildfly-ee-with-tools</artifactId>
+                <version>${version.wildfly}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+</project>
