@@ -7,7 +7,7 @@
     <parent>
         <groupId>io.github.ralfbattenfeld</groupId>
         <artifactId>test-bootable-extension-libraries</artifactId>
-        <version>0.0.2</version>
+        <version>0.0.3-SNAPSHOT</version>
     </parent>
 
     <artifactId>test-bootable-library-ldap</artifactId>

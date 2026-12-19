@@ -20,9 +20,12 @@
 #   to main and the tag is expected to point at such a commit, so a second run of the bootable-JAR
 #   integration tests would double the release time without adding signal. The static analysis (the
 #   formatter validation, PMD, SpotBugs) still runs, and so does the version-reference check.
-# - test-bootable-examples is out of the reactor: the module carries maven.deploy.skip=true (the copied
-#   quickstart sources are not published), and its only build cost is the WildFly bootable-JAR
-#   provisioning that exists for the integration tests - which are skipped here anyway.
+# - Only the reusable artifacts go into the Central bundle: the deploy step keeps test-bootable-examples
+#   (the copied quickstart sources must not be published) and test-bootable-extension-docs out of the
+#   reactor with -pl. maven.deploy.skip does NOT achieve that - the central-publishing-maven-plugin
+#   ignores the property, only the classic maven-deploy-plugin honours it. The examples' only build cost
+#   is the WildFly bootable-JAR provisioning that exists for the integration tests - which are skipped
+#   here anyway.
 # - The GitHub Release is created with the workflow's own token; a release published with that token
 #   does not trigger other workflows, so the site.yml release trigger would stay silent. The last step
 #   therefore dispatches the site workflow explicitly against the tag - the same checkout the release
@@ -142,13 +145,14 @@ jobs:
         # page shows what landed; versions are immutable once published, so a retry needs the bundle
         # completed, not a new version.
         #
-        # The examples are out of the reactor: Maven's -pl exclusion does not cascade from the
-        # aggregator to its children, so every module path below test-bootable-examples is excluded -
-        # derived from the POMs themselves, so a new example needs no workflow change.
+        # The bundle is shaped by the reactor, not by maven.deploy.skip (which the central-publishing
+        # plugin ignores): the docs module and every module below test-bootable-examples are excluded.
+        # Maven's -pl exclusion does not cascade from the aggregator to its children, so the example
+        # paths are derived from the POMs themselves - a new example needs no workflow change.
         run: |
-          exclusions="$(find test-bootable-examples -name pom.xml | sed 's|/pom.xml$||; s|^|!|' | paste -sd, -)"
+          examples="$(find test-bootable-examples -name pom.xml | sed 's|/pom.xml$||; s|^|!|' | paste -sd, -)"
           mvn -B -ntp -s "$RUNNER_TEMP/ci-settings.xml" clean deploy -Prelease \
-            -pl "$exclusions" -DskipTests
+            -pl '!test-bootable-extension-docs,'"$examples" -DskipTests
 
   github-release:
     name: Create the GitHub Release

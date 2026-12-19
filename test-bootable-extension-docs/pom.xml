@@ -7,7 +7,7 @@
     <parent>
         <groupId>io.github.ralfbattenfeld</groupId>
         <artifactId>test-bootable-extension</artifactId>
-        <version>0.0.2</version>
+        <version>0.0.3-SNAPSHOT</version>
     </parent>
 
     <artifactId>test-bootable-extension-docs</artifactId>
@@ -18,7 +18,9 @@
         pom module that hosts the documentation of the extension modules and of the libraries they are tested with.</description>
 
     <properties>
-        <!-- Documentation is not a release artifact: the docs module is left out of the Central deployment -->
+        <!-- Documentation is not a release artifact: this skips the module for the classic maven-deploy-plugin.
+             Note: the central-publishing-maven-plugin does NOT honour this property - the module is kept out of
+             the Central bundle only by leaving it out of the reactor with -pl (see the release workflow). -->
         <maven.deploy.skip>true</maven.deploy.skip>
     </properties>
 

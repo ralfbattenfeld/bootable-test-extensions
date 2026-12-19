@@ -219,6 +219,20 @@ it re-runs the version-reference check, imports the GPG signing key, deploys to 
 tag and republishes the documentation site against the tag. The tests are not re-run there - the build
 workflow verifies the same commit on every push to `main`.
 
+What lands in the Central bundle is decided by the reactor, not by POM properties: the workflow deploys
+only the reusable artifacts (`core`, `cdi`, `runtime`, `libraries`, `bom`) by excluding every module below
+`test-bootable-examples` and the docs module with `-pl '!...'` - Maven's exclusion does not cascade from an
+aggregator, so every module path is listed. Note that `maven.deploy.skip=true` (set in the examples
+aggregator and the docs POM) does *not* exclude them from the bundle - the `central-publishing-maven-plugin`
+ignores that property; it only skips the classic `maven-deploy-plugin`. If you deploy from your notebook
+instead of the workflow, use the same exclusion or the whole reactor (including the examples) ends up on
+Central:
+
+```bash
+examples="$(find test-bootable-examples -name pom.xml | sed 's|/pom.xml$||; s|^|!|' | paste -sd, -)"
+mvn -B clean deploy -Prelease -pl "!test-bootable-extension-docs,$examples" -DskipTests
+```
+
 Required repository secrets (Settings → Secrets and variables → Actions):
 
 | Secret | Content |

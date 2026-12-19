@@ -7,7 +7,7 @@
     <parent>
         <groupId>io.github.ralfbattenfeld</groupId>
         <artifactId>test-bootable-extension</artifactId>
-        <version>0.0.2</version>
+        <version>0.0.3-SNAPSHOT</version>
     </parent>
 
     <artifactId>test-bootable-examples</artifactId>
@@ -19,6 +19,10 @@
         provisions the server and the test that replays the quickstart's manual steps. The modules are listed below
         and built as part of the reactor.</description>
     <properties>
+        <!-- The examples are not release artifacts: this skips the aggregator for the classic maven-deploy-plugin.
+             Note: the central-publishing-maven-plugin does NOT honour this property - the example modules are kept
+             out of the Central bundle only by leaving them out of the reactor with -pl (the exclusion does not
+             cascade from the aggregator, so every module path below is excluded - see the release workflow). -->
         <maven.deploy.skip>true</maven.deploy.skip>
     </properties>
     <modules>
