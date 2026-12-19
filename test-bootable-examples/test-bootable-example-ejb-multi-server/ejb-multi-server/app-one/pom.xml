@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>ejb-multi-server</artifactId>
+        <version>0.0.3-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>ejb-multi-server-app-one</artifactId>
+    <packaging>pom</packaging>
+
+    <name>Quickstart ejb-multi-server (app-one)</name>
+    <description>The first of the quickstart's two target applications: an enterprise bean AppOneBean that logs the
+        text it is called with and reports the caller's principal and server. Packaged as an EAR and deployed on its
+        own server, so app-main can call it over remote EJB.</description>
+
+    <modules>
+        <module>ejb</module>
+        <module>ear</module>
+    </modules>
+</project>

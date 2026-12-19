@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>ejb-multi-server</artifactId>
+        <version>0.0.3-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>ejb-multi-server-app-main</artifactId>
+    <packaging>pom</packaging>
+
+    <name>Quickstart ejb-multi-server (app-main)</name>
+    <description>The quickstart's caller application: the MainApp enterprise bean that invokes AppOne and AppTwo on
+        their servers over remote EJB, plus the Jakarta Faces UI that triggers those invocations. Packaged as one EAR
+        deployed on the third server.</description>
+
+    <modules>
+        <module>ejb</module>
+        <module>web</module>
+        <module>ear</module>
+    </modules>
+</project>

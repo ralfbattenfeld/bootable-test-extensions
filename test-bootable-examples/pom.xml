@@ -45,5 +45,8 @@
              runs as a cluster-wide singleton service, on a bootable JAR whose singleton subsystem elects the
              provider of the deployment -->
         <module>test-bootable-example-ha-singleton-deployment</module>
+        <!-- The WildFly quickstart helloworld-rs: a Jakarta REST application whose /rest/HelloWorld endpoint
+             answers "Hello World!", on a bootable JAR provisioned with the Jakarta REST stack -->
+        <module>test-bootable-example-helloworld-rs</module>
     </modules>
 </project>

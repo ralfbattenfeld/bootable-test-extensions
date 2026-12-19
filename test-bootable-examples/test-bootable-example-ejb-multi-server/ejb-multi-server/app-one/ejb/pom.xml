@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>ejb-multi-server-app-one</artifactId>
+        <version>0.0.3-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>ejb-multi-server-app-one-ejb</artifactId>
+    <packaging>ejb</packaging>
+
+    <name>Quickstart ejb-multi-server (app-one EJB)</name>
+    <description>The AppOne remote interface and its stateless AppOneBean, sources unchanged from the quickstart.
+        generateClient makes the maven-ejb-plugin produce the client JAR that app-main compiles against and that the
+        app-main EAR bundles into its lib directory.</description>
+
+    <build>
+        <!-- The name of the produced EJB archive; the EAR bundles it as ejb.jar -->
+        <finalName>${project.artifactId}</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-ejb-plugin</artifactId>
+                <version>3.2.1</version>
+                <configuration>
+                    <!-- The quickstart's beans are EJB 3.2; the plugin must say so or it defaults to EJB 2.1 -->
+                    <ejbVersion>3.2</ejbVersion>
+                    <!-- Produce the -client JAR with the remote interfaces: app-main compiles against it and the
+                         app-main EAR bundles it into its lib directory for the remote invocations -->
+                    <generateClient>true</generateClient>
+                    <archive>
+                        <addMavenDescriptor>false</addMavenDescriptor>
+                    </archive>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <dependencies>
+        <!-- The same dependency list as the pom of the quickstart; the versions come from the wildfly-ee-with-tools
+             BOM import of the example aggregator. All provided - the server carries them at runtime. -->
+        <dependency>
+            <groupId>jakarta.annotation</groupId>
+            <artifactId>jakarta.annotation-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.ejb</groupId>
+            <artifactId>jakarta.ejb-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.jboss.logging</groupId>
+            <artifactId>jboss-logging</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- The @SecurityDomain annotation the beans carry to pin their security domain -->
+        <dependency>
+            <groupId>org.jboss.ejb3</groupId>
+            <artifactId>jboss-ejb3-ext-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+</project>

@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>ejb-multi-server-app-main</artifactId>
+        <version>0.0.3-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>ejb-multi-server-app-main-ear</artifactId>
+    <packaging>ear</packaging>
+
+    <name>Quickstart ejb-multi-server (app-main EAR)</name>
+    <description>The deployable archive of app-main: the MainApp EJB as ejb.jar, the Jakarta Faces UI as jsf.war, and
+        the AppOne/AppTwo remote interfaces as client JARs in the lib directory - together with the jboss-ejb-client.xml
+        that points the remote lookups at the app-one and app-two servers. The integration test deploys it on the third
+        server.</description>
+
+    <build>
+        <!-- The deployable archive is named after the application, not after the module: ejb-multi-server-app-main.ear -->
+        <finalName>${project.parent.artifactId}</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-ear-plugin</artifactId>
+                <version>3.4.0</version>
+                <configuration>
+                    <displayName>Application Main</displayName>
+                    <version>8</version>
+                    <generateApplicationXml>true</generateApplicationXml>
+                    <modules>
+                        <ejbModule>
+                            <groupId>${project.groupId}</groupId>
+                            <artifactId>ejb-multi-server-app-main-ejb</artifactId>
+                            <bundleFileName>ejb.jar</bundleFileName>
+                        </ejbModule>
+                        <webModule>
+                            <groupId>${project.groupId}</groupId>
+                            <artifactId>ejb-multi-server-app-main-web</artifactId>
+                            <bundleFileName>jsf.war</bundleFileName>
+                        </webModule>
+                        <!-- The remote interfaces of AppOne/AppTwo in the lib directory of the EAR: the MainAppBean
+                             looks them up over remote EJB, and the JNDI names resolve through the jboss-ejb-client.xml
+                             in src/main/application/META-INF, which the EAR carries unchanged from the quickstart -->
+                        <ejbClientModule>
+                            <groupId>${project.groupId}</groupId>
+                            <artifactId>ejb-multi-server-app-one-ejb</artifactId>
+                            <bundleDir>lib</bundleDir>
+                        </ejbClientModule>
+                        <ejbClientModule>
+                            <groupId>${project.groupId}</groupId>
+                            <artifactId>ejb-multi-server-app-two-ejb</artifactId>
+                            <bundleDir>lib</bundleDir>
+                        </ejbClientModule>
+                    </modules>
+                    <archive>
+                        <addMavenDescriptor>false</addMavenDescriptor>
+                    </archive>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <dependencies>
+        <!-- The EJB and web archives the EAR bundles as ejb.jar and jsf.war -->
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>ejb-multi-server-app-main-ejb</artifactId>
+            <version>${project.version}</version>
+            <type>ejb</type>
+        </dependency>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>ejb-multi-server-app-main-web</artifactId>
+            <version>${project.version}</version>
+            <type>war</type>
+        </dependency>
+        <!-- The two remote client JARs the ejbClientModule entries above bundle into lib. Declared here so the EAR
+             resolves them from this module's dependencies, exactly the artifacts the quickstart's EAR lib carries -->
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>ejb-multi-server-app-one-ejb</artifactId>
+            <version>${project.version}</version>
+            <type>ejb-client</type>
+        </dependency>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>ejb-multi-server-app-two-ejb</artifactId>
+            <version>${project.version}</version>
+            <type>ejb-client</type>
+        </dependency>
+    </dependencies>
+</project>

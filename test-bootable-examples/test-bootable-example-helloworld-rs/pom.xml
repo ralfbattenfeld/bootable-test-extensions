@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-examples</artifactId>
+        <version>0.0.3-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>test-bootable-example-helloworld-rs</artifactId>
+    <packaging>pom</packaging>
+
+    <name>Test Bootable Example Hello World RS</name>
+    <description>Example of the bootable test extension: the WildFly quickstart helloworld-rs - a Jakarta REST
+        application whose /rest/HelloWorld endpoint answers "Hello World!" - runs as an integration test on a
+        bootable WildFly server. See the README.md of this module.</description>
+
+    <modules>
+        <!-- The quickstart application: the WAR of the quickstart, sources unchanged -->
+        <module>helloworld-rs</module>
+        <!-- The harness: the bootable JAR (a WildFly server provisioned with the layers the quickstart needs) and the
+             integration test that runs the quickstart on it -->
+        <module>helloworld-rs-harness</module>
+    </modules>
+
+    <dependencyManagement>
+        <dependencies>
+            <!--
+                The dependency management of the quickstart itself: the pom of the quickstart imports this BOM to
+                version the Jakarta APIs its sources compile against - all provided by the server at runtime. The
+                version is the one of the quickstart's server (42.0.1.Final); the API versions it manages are
+                compatible with the 42.0.0.Final server the harness provisions.
+            -->
+            <dependency>
+                <groupId>org.wildfly.bom</groupId>
+                <artifactId>wildfly-ee-with-tools</artifactId>
+                <version>42.0.1.Final</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+</project>

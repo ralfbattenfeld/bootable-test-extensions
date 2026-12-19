@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>ejb-multi-server-app-main</artifactId>
+        <version>0.0.3-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>ejb-multi-server-app-main-web</artifactId>
+    <packaging>war</packaging>
+
+    <name>Quickstart ejb-multi-server (app-main web)</name>
+    <description>The Jakarta Faces UI of the quickstart, sources unchanged: JsfController drives the cross-server EJB
+        invocation and ejbinvoke.xhtml shows its result. The EAR bundles this module as jsf.war.</description>
+
+    <build>
+        <finalName>${project.artifactId}</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <version>3.4.0</version>
+                <configuration>
+                    <!-- The quickstart ships no web.xml - the JSF stack configures itself from faces-config.xml -->
+                    <failOnMissingWebXml>false</failOnMissingWebXml>
+                    <archive>
+                        <addMavenDescriptor>false</addMavenDescriptor>
+                    </archive>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <dependencies>
+        <!-- The remote interfaces the JSF controller invokes: MainApp on this server, AppOne/AppTwo over remote EJB.
+             All from the client JARs generateClient produced; provided - the EAR carries them at runtime. -->
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>ejb-multi-server-app-main-ejb</artifactId>
+            <version>${project.version}</version>
+            <type>ejb-client</type>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>ejb-multi-server-app-one-ejb</artifactId>
+            <version>${project.version}</version>
+            <type>ejb-client</type>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>ejb-multi-server-app-two-ejb</artifactId>
+            <version>${project.version}</version>
+            <type>ejb-client</type>
+            <scope>provided</scope>
+        </dependency>
+        <!-- The Jakarta EE APIs the UI compiles against; the versions come from the wildfly-ee-with-tools BOM import
+             of the example aggregator. All provided - the server carries them at runtime. -->
+        <dependency>
+            <groupId>jakarta.enterprise</groupId>
+            <artifactId>jakarta.enterprise.cdi-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.annotation</groupId>
+            <artifactId>jakarta.annotation-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.faces</groupId>
+            <artifactId>jakarta.faces-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.ejb</groupId>
+            <artifactId>jakarta.ejb-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.jboss.logging</groupId>
+            <artifactId>jboss-logging</artifactId>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+</project>

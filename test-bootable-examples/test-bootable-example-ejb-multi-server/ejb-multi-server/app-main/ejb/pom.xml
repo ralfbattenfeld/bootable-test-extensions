@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>ejb-multi-server-app-main</artifactId>
+        <version>0.0.3-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>ejb-multi-server-app-main-ejb</artifactId>
+    <packaging>ejb</packaging>
+
+    <name>Quickstart ejb-multi-server (app-main EJB)</name>
+    <description>The MainApp remote interface and its stateless MainAppBean, sources unchanged from the quickstart.
+        MainAppBean is the caller that reaches AppOne and AppTwo on their own servers over remote EJB; the integration
+        test invokes it the same way the quickstart's standalone client does.</description>
+
+    <build>
+        <!-- The name of the produced EJB archive; the EAR bundles it as ejb.jar -->
+        <finalName>${project.artifactId}</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-ejb-plugin</artifactId>
+                <version>3.2.1</version>
+                <configuration>
+                    <!-- The quickstart's beans are EJB 3.2; the plugin must say so or it defaults to EJB 2.1 -->
+                    <ejbVersion>3.2</ejbVersion>
+                    <!-- Produce the -client JAR with the MainApp remote interface: the app-main web module (the JSF
+                         UI) compiles against it, exactly as the quickstart's web pom depends on this client JAR -->
+                    <generateClient>true</generateClient>
+                    <archive>
+                        <addMavenDescriptor>false</addMavenDescriptor>
+                    </archive>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <!--
+                        Error Prone runs on the quickstart source as the root build configures it, with one check
+                        switched off: BanJNDI rejects the InitialContext lookup MainAppBean uses to reach AppTwo by
+                        its ejb: name - the cross-server invocation the quickstart exists to demonstrate, a pattern
+                        the quickstart itself ships and the example copies unchanged, so the copy must not be edited
+                        to satisfy the checker. The argument list mirrors the root configuration
+                        (combine.self="override" replaces it); only the -Xplugin:ErrorProne argument gains the
+                        -Xep:BanJNDI:OFF flag.
+                    -->
+                    <compilerArgs combine.self="override">
+                        <arg>-XDcompilePolicy=simple</arg>
+                        <arg>--should-stop=ifError=FLOW</arg>
+                        <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
+                        <arg>-Xplugin:ErrorProne -Xep:BanJNDI:OFF</arg>
+                    </compilerArgs>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <dependencies>
+        <!-- The remote interfaces of the two target applications, from the client JARs generateClient produced:
+             MainAppBean compiles against them and the app-main EAR bundles them into its lib directory -->
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>ejb-multi-server-app-one-ejb</artifactId>
+            <version>${project.version}</version>
+            <type>ejb-client</type>
+        </dependency>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>ejb-multi-server-app-two-ejb</artifactId>
+            <version>${project.version}</version>
+            <type>ejb-client</type>
+        </dependency>
+        <!-- The rest of the quickstart's dependency list; the versions come from the wildfly-ee-with-tools BOM
+             import of the example aggregator. All provided - the server carries them at runtime. -->
+        <dependency>
+            <groupId>jakarta.annotation</groupId>
+            <artifactId>jakarta.annotation-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.ejb</groupId>
+            <artifactId>jakarta.ejb-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.jboss.logging</groupId>
+            <artifactId>jboss-logging</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- The @SecurityDomain annotation MainAppBean carries to pin its security domain -->
+        <dependency>
+            <groupId>org.jboss.ejb3</groupId>
+            <artifactId>jboss-ejb3-ext-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+</project>

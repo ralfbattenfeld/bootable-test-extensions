@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    The EJB client authentication the integration test drives the remote MainApp invocation with. The WildFly
+    naming client (WildFlyInitialContextFactory) picks this configuration up from META-INF on the test classpath
+    and authenticates the lookup against app-main's ApplicationRealm as quickuser - exactly the configuration the
+    quickstart's own client module carries in client/src/main/resources/META-INF/wildfly-config.xml.
+
+    The same quickuser / quick-123 pair is created in every server's ApplicationRealm by the test, and the two
+    outbound connections the test adds to app-main authenticate to app-one and app-two with the matching users
+    (quickuser1, quickuser2) at the same password, so one password serves the whole round trip.
+-->
+<configuration>
+    <authentication-client xmlns="urn:elytron:1.0">
+        <authentication-rules>
+            <rule use-configuration="ejb"/>
+        </authentication-rules>
+        <authentication-configurations>
+            <configuration name="ejb">
+                <set-user-name name="quickuser"/>
+                <credentials>
+                    <clear-password password="quick-123"/>
+                </credentials>
+                <set-mechanism-realm name="ApplicationRealm"/>
+                <providers>
+                    <use-service-loader/>
+                </providers>
+            </configuration>
+        </authentication-configurations>
+    </authentication-client>
+</configuration>
