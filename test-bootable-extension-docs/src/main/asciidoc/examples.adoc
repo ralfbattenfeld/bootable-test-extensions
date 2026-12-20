@@ -94,7 +94,7 @@ test-bootable-example-ha-singleton-deployment/
     <parent>
         <groupId>io.github.ralfbattenfeld</groupId>
         <artifactId>test-bootable-example-ha-singleton-deployment</artifactId>
-        <version>0.0.3</version>
+        <version>0.0.4-SNAPSHOT</version>
     </parent>
 
     <artifactId>ha-singleton-deployment-harness</artifactId>
