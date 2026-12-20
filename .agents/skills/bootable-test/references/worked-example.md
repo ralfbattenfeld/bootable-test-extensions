@@ -45,7 +45,7 @@ exists when the test deploys it.
     <parent>
         <groupId>io.github.ralfbattenfeld</groupId>
         <artifactId>test-bootable-example-ha-singleton-deployment</artifactId>
-        <version>0.0.3-SNAPSHOT</version>
+        <version>0.0.3</version>
     </parent>
 
     <artifactId>ha-singleton-deployment-harness</artifactId>

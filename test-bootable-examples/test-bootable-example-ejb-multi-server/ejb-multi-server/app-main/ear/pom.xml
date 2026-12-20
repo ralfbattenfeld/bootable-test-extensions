@@ -7,7 +7,7 @@
     <parent>
         <groupId>io.github.ralfbattenfeld</groupId>
         <artifactId>ejb-multi-server-app-main</artifactId>
-        <version>0.0.3-SNAPSHOT</version>
+        <version>0.0.3</version>
     </parent>
 
     <artifactId>ejb-multi-server-app-main-ear</artifactId>

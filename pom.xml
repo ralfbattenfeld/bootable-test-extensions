@@ -5,7 +5,7 @@
 
     <groupId>io.github.ralfbattenfeld</groupId>
     <artifactId>test-bootable-extension</artifactId>
-    <version>0.0.3-SNAPSHOT</version>
+    <version>0.0.3</version>
     <packaging>pom</packaging>
     <name>Bootable Test Extensions</name>
     <description>JUnit 5 test extensions that start a WildFly bootable JAR in the same JVM as the test: no Docker,
