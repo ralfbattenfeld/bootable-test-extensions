@@ -261,6 +261,7 @@ the bootable JAR.
 directory and management port reuses it.
 | `continueIfStarted` | Attaches to a server that already runs on the management port instead of failing the test.
 | `shutdownIfStarted` | Shuts a leftover server on the management port down before the runner starts its own.
+| `rebuild` | Rebuilds the bootable JAR before the start when it is stale - missing, or an input of its module newer than the JAR. On request only, see below.
 | `debugPort` | Remote debugging port of the server JVM (JPDA, suspend = false); `0` (default) leaves debugging off.
 | `boundTo` | `BeforeAll` (default): start in `beforeAll`, stop in `afterAll`. `AfterAll`: the test starts the server
 itself, the runner stops it on teardown.
@@ -281,6 +282,37 @@ fails the test ("server is already running?"); `continueIfStarted = true` attach
 The runner streams the server console into the test output, so a failing boot is diagnosable from the test log alone.
 When the console is not enough, `debugPort = 5005` starts the server JVM with a remote debugger attached
 (suspend = false) - the way into a server that does not come up.
+
+=== Rebuilding a stale bootable JAR
+
+In a full `mvn verify` reactor run the bootable JAR can never be out of sync - the `package` phase of the harness
+module always precedes the failsafe tests. Staleness only bites on IDE test runs and on partial invocations (`-pl`
+without `-am`, a single module) against a stale `target/`. For those, the runner can detect and rebuild a stale JAR
+before the start - on request only, never silently:
+
+[source,java]
+----
+// the single test class opts in ...
+@BootableExtension(bootableJar = "target/my-harness-bootable.jar", rebuild = true)
+// ... or every server of the JVM via -Dbootable.rebuild=true (failsafe argLine, IDE run configuration)
+----
+
+The check runs at most once per JAR per JVM. It calls the JAR stale when the JAR does not exist or when any input of
+its module is newer than the JAR: the module `pom.xml` and everything under `src/main` - the harness sources, its web
+descriptor and the deployment inputs it assembles into the JAR. A stale JAR triggers a forked
+`mvn package -DskipTests` in the module directory of the JAR (the Maven wrapper `./mvnw` of the module when the PATH
+has no `mvn`); the forked build carries `bootable.rebuild.inProgress=true`, so it can never trigger another rebuild
+recursively. A JAR that is not a module product - no `pom.xml` next to its `target/` directory, a prebuilt server from
+elsewhere - is skipped with a warning, and a failing rebuild fails the test with the tail of the build output.
+
+Two further system properties tune the rebuild: `bootable.rebuild.executable` overrides the Maven command (the hook
+for a faster build daemon, e.g. `-Dbootable.rebuild.executable=mvnd`), and `bootable.rebuild.timeout` is the number of
+seconds the test waits for the rebuild before it gives up (`600` by default). Non-JUnit drivers get the same behaviour
+through the `rebuild` flag of the `BootableJarConfig`.
+
+NOTE: the forked build runs in the module directory of the JAR and resolves the sibling modules of the project from
+the local repository - run `mvn install` once after a version bump, or the rebuild fails with Maven's "could not
+resolve dependencies" error (carried into the test failure message).
 
 == Driving the started server with the WildFly CLI
 
@@ -558,7 +590,18 @@ interfering.
 Everything this guide describes - how to provision the bootable JAR, how to choose the layers, how to write the
 `*IT`, how to wire the test resources - is also packaged as a **self-contained agent skill** in the
 [upstream repository](https://github.com/ralfbattenfeld/bootable-test-extensions), so an AI coding agent can do the
-integration for you. Copy it into your own repository:
+integration for you.
+
+For **Junie CLI and Claude Code**, the repository doubles as an extension marketplace and the skill ships as an
+*extension* that additionally brings the `/migrate-test` and `/analyse-test-candidates` slash commands - install
+it with two commands, no file copying:
+
+```text
+/extensions marketplace add ralfbattenfeld/bootable-test-extensions
+/extensions install bootable-test
+```
+
+For every other agent, copy the skill package into your own repository:
 
 ```bash
 cp -r .agents/skills/bootable-test <your-project>/.agents/skills/

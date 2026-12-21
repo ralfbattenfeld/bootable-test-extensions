@@ -50,6 +50,8 @@ public class BootableJarConfig {
 
     private boolean _skipShutdown;
 
+    private boolean _rebuild;
+
     @Builder.Default
     private boolean _continueIfStarted = true;
 

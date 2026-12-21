@@ -43,6 +43,11 @@ jobs:
         # carries another version (scripts/check-version-references.sh documents the shapes it checks).
         run: bash scripts/check-version-references.sh
 
+      - name: Check the extension skill sync
+        # The bootable-test extension (extensions/bootable-test/) distributes a copy of the canonical skill
+        # package; this check fails the build when the two drift apart (scripts/check-extension-sync.sh).
+        run: bash scripts/check-extension-sync.sh
+
       - name: Build and verify
         # -U forces Maven to retry artifacts whose download failed earlier: the cached Maven repository of
         # setup-java is keyed by the POMs and never invalidated by a flaky run, so a "not found" marker cached

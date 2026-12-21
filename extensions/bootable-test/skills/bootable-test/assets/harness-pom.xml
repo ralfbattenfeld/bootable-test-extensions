@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    The harness module of a new example:
+    test-bootable-examples/test-bootable-example-@name@/@name@-harness/pom.xml.
+    Tokens: @name@ = the quickstart name in kebab-case, @Name@ = in PascalCase, @summary@ = one sentence.
+    The integration test skeleton is ExampleIT.java of this directory.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-example-@name@</artifactId>
+        <version>0.0.2</version>
+    </parent>
+
+    <artifactId>@name@-harness</artifactId>
+    <packaging>war</packaging>
+
+    <name>Quickstart @name@ (bootable JAR harness and integration test)</name>
+    <description>The harness of the example: a WildFly server provisioned with the layers the quickstart needs -
+        @summary@. The integration test deploys the quickstart archive through the WildFly CLI and asserts the
+        checks of the quickstart's own README.</description>
+
+    <properties>
+        <version.wildfly-maven-plugin>6.2.0.Final</version.wildfly-maven-plugin>
+        <bootable.jar.name>${project.artifactId}-bootable.jar</bootable.jar.name>
+    </properties>
+
+    <dependencies>
+        <!--
+            The extension API and the runner that start the bootable JAR around the integration test, and the
+            @Inject of the test class; the versions of junit-jupiter come from the root POM.
+
+            Add a test resource library (test-bootable-library-artemis, -opentelemetry, ...) here, in test scope,
+            only when the test needs a broker / collector / stub in its own JVM - see the helloworld-mdb and
+            opentelemetry-tracing examples for that pattern.
+        -->
+        <dependency>
+            <groupId>io.github.ralfbattenfeld</groupId>
+            <artifactId>test-bootable-extension-core</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!--
+            The quickstart archive is NOT a dependency of this module: a war-typed dependency would be assembled
+            into this WAR as an overlay, and the quickstart application must stay a separate deployment that
+            the test deploys onto the running server. The aggregator builds the application module before
+            this one (module order), so target/@name@.war exists by the time this module's integration test
+            deploys it through the CLI.
+        -->
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!--
+                Packages the harness deployment (an empty WAR - the quickstart is a separate deployment the
+                integration test deploys) together with a provisioned WildFly server into an executable
+                bootable JAR:
+                target/@name@-harness-bootable.jar
+                The management layer exposes the HTTP management interface on 9990, which matches the
+                managementPort of the @BootableExtension of the test. Run with: mvn package
+            -->
+            <plugin>
+                <groupId>org.wildfly.plugins</groupId>
+                <artifactId>wildfly-maven-plugin</artifactId>
+                <version>${version.wildfly-maven-plugin}</version>
+                <configuration>
+                    <feature-packs>
+                        <feature-pack>
+                            <location>org.wildfly:wildfly-galleon-pack:${version.wildfly}</location>
+                        </feature-pack>
+                    </feature-packs>
+                    <layers>
+                        <!-- Provides the HTTP management interface on 9990; without it the server has no
+                             management endpoint and the extension cannot do its graceful :shutdown. This layer
+                             is ALWAYS required. -->
+                        <enabled>management</enabled>
+                        <!-- The deployment scanner: all three existing examples enable it; keep it unless the
+                             quickstart provably needs nothing of it -->
+                        <enabled>deployment-scanner</enabled>
+
+                        <!-- The layers the quickstart needs - THE judgment part of the recipe. Map what the
+                             quickstart uses (servlets, EJB, JMS, JPA, REST, tracing, ...) to layer names with
+                             the cheat sheet in test-bootable-extension-docs/src/main/asciidoc/galleon-layers.adoc,
+                             enable the minimal set (Galleon resolves the dependencies transitively) and give
+                             every <enabled> a comment saying which part of the quickstart needs the layer, as
+                             the three existing examples do. The proven sets:
+                               helloworld-mdb:       cdi, web-server, deployment-scanner, management, ejb,
+                                                     messaging-activemq, remote-activemq
+                               opentelemetry-tracing: cdi, jaxrs, deployment-scanner, management, opentelemetry
+                               ha-singleton-deployment: ejb, singleton-local, web-server, deployment-scanner,
+                                                     management
+                        -->
+                    </layers>
+                    <!-- re-provision on every run; otherwise a stale target/server is reused -->
+                    <overwrite-provisioned-server>true</overwrite-provisioned-server>
+                    <bootable-jar>true</bootable-jar>
+                    <bootable-jar-name>${bootable.jar.name}</bootable-jar-name>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>build-bootable-jar</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>package</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!--
+                The bootable JAR is produced in the package phase, so the test that starts it runs as an
+                integration test (integration-test phase), not in the default test phase.
+                Run with: mvn clean verify
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

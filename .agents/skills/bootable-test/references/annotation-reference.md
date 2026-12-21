@@ -23,6 +23,7 @@ outside JUnit, and server reuse.
 | `skipShutdown` | `false` | Leaves the server running after the class, so a following test class with the same JAR, install directory and management port reuses it. |
 | `continueIfStarted` | `false` | Attaches to a server that already runs on the management port instead of failing the test. |
 | `shutdownIfStarted` | `false` | Shuts a leftover server on the management port down before the runner starts its own. |
+| `rebuild` | `false` | Rebuilds the bootable JAR before the start when it is stale — missing, or the module `pom.xml` / `src/main` newer than the JAR. On request only: the attribute, or `-Dbootable.rebuild=true` for every server of the JVM. See "Rebuilding a stale bootable JAR" below. |
 | `debugPort` | `0` | Remote debugging port of the server JVM (JPDA, suspend = false); `0` leaves debugging off. |
 | `boundTo` | `BeforeAll` | `BeforeAll`: start in `beforeAll`, stop in `afterAll`. `AfterAll`: the test starts the server itself, the runner stops it on teardown. |
 | `isParallel` | `false` | Advanced: with several servers declared, the runner waits for the maximum of their `startupTimeout`s. |
@@ -125,6 +126,20 @@ down before the runner starts its own.
 The runner streams the server console into the test output, so a failing boot is diagnosable from the test log alone.
 When the console is not enough, `debugPort = 5005` starts the server JVM with a remote debugger attached
 (suspend = false).
+
+## Rebuilding a stale bootable JAR
+
+On request only — `@BootableExtension(rebuild = true)` for one class, or `-Dbootable.rebuild=true` for every server of
+the JVM (failsafe `argLine`, IDE run configuration). The check runs once per JAR per JVM: the JAR is stale when it
+does not exist or when the module `pom.xml` or anything under `src/main` is newer than the JAR — the situation of an
+IDE test run or a `-pl` invocation without `-am` against a stale `target/` (a full `mvn verify` reactor run can never
+be stale). A stale JAR triggers a forked `mvn package -DskipTests` in the module directory of the JAR (`./mvnw` of the
+module when the PATH has no `mvn`); the child carries `bootable.rebuild.inProgress=true` against recursion. A JAR
+outside a Maven module is skipped with a warning; a failing rebuild fails the test with the tail of the build output.
+Tuning: `-Dbootable.rebuild.executable=mvnd` overrides the Maven command, `-Dbootable.rebuild.timeout=<s>` the seconds
+the test waits (default `600`). `BootableJarConfig` carries the same flag (`.rebuild(true)`) for non-JUnit drivers.
+The forked build resolves the sibling modules from the local repository: after a version bump run `mvn install` once,
+or the rebuild fails with Maven's dependency-resolution error (carried into the test failure message).
 
 ## Test-resource configuration (the `test.bootable.*` keys)
 

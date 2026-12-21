@@ -22,6 +22,8 @@ recipe starts from.
   `@BootableExtensions`) and the runner starts the server in `beforeAll` and stops it in `afterAll`.
 - **Server reuse** — a second test class reuses a still-running server with the same jar, install dir and management
   port; `skipShutdown = true` keeps it alive on purpose.
+- **Rebuilding a stale bootable JAR on request** — `rebuild = true` (or `-Dbootable.rebuild=true`) makes the runner
+  detect a stale harness JAR (IDE test runs, `-pl` without `-am`) and fork a Maven build for it before the start.
 - **WildFly CLI as an injectable instance** — a test method declares a `WildFlyCli` parameter and runs the very
   commands of the `jboss-cli` console (`deploy target/myapp.war`, `:read-attribute(name=server-state)`, `ls
   /deployment`, ...) against the server the extension started; the session is closed after every test method.
@@ -112,7 +114,28 @@ new BootableRunner().shutdown(config);
 ```
 
 Key `@BootableExtension` attributes: `bootableJar`, `installDir`, `managementPort`, `portOffset`, `jvmArgs`,
-`javaHome`, `startupTimeout`, `shutdownTimeout`, `skipShutdown`, `boundTo` (`BeforeAll` / `AfterAll`).
+`javaHome`, `startupTimeout`, `shutdownTimeout`, `skipShutdown`, `rebuild`, `boundTo` (`BeforeAll` / `AfterAll`).
+
+## Rebuilding a stale bootable JAR
+
+In a full `mvn verify` reactor run the bootable JAR can never be out of sync - the `package` phase of the harness
+module always precedes the failsafe tests. Staleness only bites on IDE test runs and on partial invocations (`-pl`
+without `-am`) against a stale `target/`. For those, the runner can detect and rebuild a stale JAR before the start -
+on request only, never silently:
+
+```java
+// the single test class opts in ...
+@BootableExtension(bootableJar = "target/my-harness-bootable.jar", rebuild = true)
+// ... or every server of the JVM via -Dbootable.rebuild=true (failsafe argLine, IDE run configuration)
+```
+
+The check runs at most once per JAR per JVM: the JAR is stale when it does not exist or when an input of its module -
+the module `pom.xml` or anything under `src/main` - is newer than the JAR. A stale JAR triggers a forked
+`mvn package -DskipTests` in the module directory of the JAR (the Maven wrapper `./mvnw` when the PATH has no `mvn`);
+a JAR that is not a module product is skipped with a warning, and a failing rebuild fails the test with the tail of
+the build output. Two properties tune it: `bootable.rebuild.executable` overrides the Maven command (e.g. `mvnd`) and
+`bootable.rebuild.timeout` the seconds the test waits (600 by default). See the
+[User Guide](test-bootable-extension-docs/src/main/asciidoc/user-guide.adoc) for the full description.
 
 ## Test resources for deployments
 
@@ -169,26 +192,39 @@ runtime.
 
 Pick the option that matches the agent tooling of your project:
 
-**Option 1 — Agent Skills standard (`.agents/skills/`), the recommended default.** The shared cross-agent
-convention (read by Junie, Claude Code and other runtimes); one copy works for most setups:
+**Option 1 — Junie / Claude Code extension (the recommended default for Junie CLI and Claude Code).** This
+repository doubles as an [extension marketplace](.claude-plugin/marketplace.json); the
+[bootable-test extension](extensions/bootable-test/README.md) bundles the skill **plus** the `/migrate-test`
+and `/analyse-test-candidates` slash commands, and installs with two commands — no file copying:
+
+```text
+/extensions marketplace add ralfbattenfeld/bootable-test-extensions
+/extensions install bootable-test
+```
+
+(For a local checkout: `/extensions marketplace add /path/to/bootable-test-extensions`.) Choose project scope
+to record the extension in `.junie/extensions.json` for the whole team.
+
+**Option 2 — Agent Skills standard (`.agents/skills/`).** The shared cross-agent convention (read by Junie,
+Claude Code and other runtimes); one copy works for most setups:
 
 ```bash
 cp -r .agents/skills/bootable-test <your-project>/.agents/skills/
 ```
 
-**Option 2 — Claude Code native path.** Claude Code auto-discovers skills under `.claude/skills/`:
+**Option 3 — Claude Code native path.** Claude Code auto-discovers skills under `.claude/skills/`:
 
 ```bash
 mkdir -p <your-project>/.claude/skills
 cp -r .agents/skills/bootable-test <your-project>/.claude/skills/
 ```
 
-**Option 3 — GitHub Copilot via an instruction pointer.** For Copilot, drop a pointer file so the agent reads the
+**Option 4 — GitHub Copilot via an instruction pointer.** For Copilot, drop a pointer file so the agent reads the
 skill from wherever you keep it — a `.github/copilot-instructions.md` containing e.g. *"Read
 `.agents/skills/bootable-test/SKILL.md` and follow its workflow when migrating an application to bootable-JAR
 integration tests."* This repository uses the same pattern for itself.
 
-**Option 4 — Any other agent (Cursor, Codex, Windsurf, ...).** Copy the whole package and add a one-liner to
+**Option 5 — Any other agent (Cursor, Codex, Windsurf, ...).** Copy the whole package and add a one-liner to
 whatever instructions file the tool reads (`.cursor/rules`, `AGENTS.md`, ...): *"When asked to integrate
 bootable-test-extensions, read `.agents/skills/bootable-test/SKILL.md` and follow it step by step."*
 
@@ -201,7 +237,10 @@ The skill's analysis mode turns that into the candidate report (see the workflow
 In this repository the skill is discoverable through the agent conventions: `.claude/skills/bootable-test/SKILL.md`
 points at it for Claude Code, `.github/copilot-instructions.md` for GitHub Copilot, and `AGENTS.md` (the
 example-migration recipe) references it too. The skill is versioned with the release (its asset POMs carry that
-version), so re-copy it after upgrading to a newer release.
+version), so re-copy it after upgrading to a newer release. The extension packages its own copy of the skill;
+`scripts/check-extension-sync.sh` (run by the build workflow) fails when the packaged copy and the canonical
+package under `.agents/skills/` drift apart — when the recipe changes, update the canonical package first and
+re-copy it into `extensions/bootable-test/skills/`.
 
 ## Building and testing
 
@@ -272,10 +311,13 @@ Required repository secrets (Settings → Secrets and variables → Actions):
 ```
 .
 ├── .agents/skills/bootable-test/   # the self-contained agent skill (SKILL.md + references + assets)
+├── .claude-plugin/marketplace.json # the extension marketplace manifest (this repo is the marketplace)
 ├── .claude/skills/bootable-test/   # pointer stub for Claude Code
 ├── .github/copilot-instructions.md # instructions for GitHub Copilot
 ├── config/                          # Eclipse formatter config used by the build
-├── scripts/                         # release helpers: the project version and the version-reference check
+├── extensions/bootable-test/        # the Junie / Claude Code extension (skill copy + slash commands)
+├── scripts/                         # release helpers: the project version, the version-reference check
+│                                    #   and the extension skill-sync check
 ├── test-bootable-examples/          # the migrated WildFly quickstarts and their harness modules
 ├── test-bootable-extension-bom/     # Bill of Materials
 ├── test-bootable-extension-cdi/     # CDI portable extension for ITestBootableExtension beans

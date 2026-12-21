@@ -80,6 +80,10 @@ public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallba
                         }
                         final var startTime = System.currentTimeMillis();
                         try {
+                            // a stale JAR is rebuilt before the start, on request only (rebuild attribute or the
+                            // bootable.rebuild property): the check runs once per JAR and is a no-op when fresh
+                            BootableJarRebuild.rebuildIfRequested(bootableExtension.bootableJar(),
+                                    bootableExtension.rebuild());
                             if (bootableExtension.shutdownIfStarted()) {
                                 shutdown(bootableExtension);
                             }
@@ -274,6 +278,7 @@ public class BootableJunit5Runner implements BeforeAllCallback, BeforeEachCallba
         _LOGGER.info("  startupTimeout    : " + extension.startupTimeout());
         _LOGGER.info("  shutdownTimeout   : " + extension.shutdownTimeout());
         _LOGGER.info("  skipShutdown      : " + extension.skipShutdown());
+        _LOGGER.info("  rebuild           : " + extension.rebuild());
         _LOGGER.info("  continueIfStarted : " + extension.continueIfStarted());
         try {
             final var out = standardOutput();

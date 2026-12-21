@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    The application module of a new example: test-bootable-examples/test-bootable-example-@name@/@name@/pom.xml.
+    Tokens: @name@ = the quickstart name in kebab-case, @Name@ = in PascalCase, @summary@ = one sentence.
+    The sources of the quickstart go into this module unchanged; only this POM is new.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.ralfbattenfeld</groupId>
+        <artifactId>test-bootable-example-@name@</artifactId>
+        <version>0.0.2</version>
+    </parent>
+
+    <artifactId>@name@</artifactId>
+    <!-- war for the WAR quickstarts, ear for the EAR quickstarts -->
+    <packaging>war</packaging>
+
+    <name>Quickstart @name@ (application)</name>
+    <description>The application of the WildFly quickstart @name@, sources unchanged: @summary@. The integration
+        test of the harness module deploys this archive onto the bootable server and asserts that the feature of
+        the quickstart really runs.</description>
+
+    <build>
+        <!-- The context root of the archive - and thus the URL the integration test calls - follows the name of
+             the quickstart: /@name@, without the version suffix of the default name -->
+        <finalName>@name@</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <configuration>
+                    <!-- Keep this configuration when the quickstart carries no web.xml; drop it (and the plugin)
+                         when it has one -->
+                    <failOnMissingWebXml>false</failOnMissingWebXml>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <dependencies>
+        <!-- The Jakarta EE APIs of the quickstart, all provided by the server (the versions come from the
+             jakartaee-bom import of the aggregator): replace this list with the dependency list of the
+             quickstart's own pom, all in provided scope. Drop the whole section when the quickstart compiles
+             against nothing. -->
+        <dependency>
+            <groupId>jakarta.ejb</groupId>
+            <artifactId>jakarta.ejb-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.annotation</groupId>
+            <artifactId>jakarta.annotation-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+</project>

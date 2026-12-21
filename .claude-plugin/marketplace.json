@@ -1,0 +1,15 @@
+{
+  "name": "bootable-test-extensions",
+  "owner": {
+    "name": "Ralf Battenfeld",
+    "url": "https://github.com/ralfbattenfeld"
+  },
+  "plugins": [
+    {
+      "name": "bootable-test",
+      "displayName": "Bootable Test",
+      "description": "Migrate a WildFly or Jakarta EE application to integration testing on a bootable JAR: the bootable-test skill (Galleon layer selection, harness scaffold, *IT authoring, test-resource libraries) plus the /migrate-test and /analyse-test-candidates commands.",
+      "source": "./extensions/bootable-test"
+    }
+  ]
+}

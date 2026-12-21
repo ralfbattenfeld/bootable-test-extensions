@@ -40,6 +40,15 @@ public @interface BootableExtension {
     /** Leaves the server running on teardown, so that a following test class reuses it. */
     boolean skipShutdown() default false;
 
+    /**
+     * Rebuilds the bootable JAR before the start when it is stale - when it does not exist, or when an input of its
+     * module (the module POM, its {@code src/main} sources) is newer than the JAR. The rebuild forks
+     * {@code mvn package -DskipTests} in the module directory of the JAR. On request only: the system property
+     * {@code bootable.rebuild=true} enables the check for every server of the JVM, this attribute opts a single test
+     * class in without the property.
+     */
+    boolean rebuild() default false;
+
     boolean continueIfStarted() default false;
 
     boolean shutdownIfStarted() default false;

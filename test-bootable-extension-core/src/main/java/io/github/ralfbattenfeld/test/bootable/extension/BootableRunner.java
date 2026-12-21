@@ -53,10 +53,14 @@ public class BootableRunner {
         _LOGGER.info("  startupTimeout    : " + config.getStartupTimeout());
         _LOGGER.info("  shutdownTimeout   : " + config.getShutdownTimeout());
         _LOGGER.info("  skipShutdown      : " + config.isSkipShutdown());
+        _LOGGER.info("  rebuild           : " + config.isRebuild());
         _LOGGER.info("  continueIfStarted : " + config.isContinueIfStarted());
         _LOGGER.info("  cleanInstallDir   : " + config.isCleanInstallDirBeforeStart());
         _LOGGER.info("  WaitRemainingTime : " + config.isWaitRemainingStartupTime());
         try {
+            // a stale JAR is rebuilt before the start, on request only (rebuild flag or the bootable.rebuild
+            // property): the check runs once per JAR and is a no-op when fresh
+            BootableJarRebuild.rebuildIfRequested(config.getBootableJar(), config.isRebuild());
             if (config.isCleanInstallDirBeforeStart() && !config.getInstallDir().isEmpty()) {
                 FileUtils.deleteQuietly(new File(config.getInstallDir()));
             }

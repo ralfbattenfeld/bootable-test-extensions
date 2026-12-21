@@ -1,0 +1,14 @@
+{
+  "name": "bootable-test",
+  "displayName": "Bootable Test",
+  "version": "0.1.0",
+  "description": "Integration testing on a WildFly bootable JAR: migrate a WildFly/Jakarta EE application (or quickstart) to @BootableExtension *IT tests — minimal Galleon layers, harness scaffold, test-resource libraries — and analyse a project for migration candidates.",
+  "author": {
+    "name": "Ralf Battenfeld",
+    "email": "ralf.battenfeld@bluewin.ch"
+  },
+  "homepage": "https://ralfbattenfeld.github.io/bootable-test-extensions/",
+  "repository": "https://github.com/ralfbattenfeld/bootable-test-extensions",
+  "license": "Apache-2.0",
+  "keywords": ["wildfly", "jakarta-ee", "junit", "integration-testing", "bootable-jar", "galleon"]
+}

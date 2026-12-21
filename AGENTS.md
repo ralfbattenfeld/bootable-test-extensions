@@ -14,6 +14,10 @@ The same recipe ships as a **distributable agent skill** for consumer projects u
 `.agents/skills/bootable-test/` (workflow body, `references/` distilled from the docs pages and the cheat sheet,
 `assets/` mirroring `test-bootable-examples/template/`). When a change alters the recipe — new layers, a new library,
 changed conventions, new examples — update the skill in the same change; the skill must never contradict this file.
+The skill is packaged a second time in the Junie / Claude Code extension `extensions/bootable-test/` (this repo is
+the extension marketplace via `.claude-plugin/marketplace.json`); re-copy `.agents/skills/bootable-test/` into
+`extensions/bootable-test/skills/` in the same change — `scripts/check-extension-sync.sh` fails the build when the
+two copies drift apart.
 
 ## Read first
 
