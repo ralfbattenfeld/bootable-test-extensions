@@ -280,8 +280,10 @@ git tag vX.Y.Z && git push origin vX.Y.Z    # triggers the release workflow
 Pushing the tag `vX.Y.Z` (which must carry the same version as the root POM) runs the release workflow:
 it re-runs the version-reference check, imports the GPG signing key, deploys to the Central Portal with
 `mvn clean deploy -Prelease` (sources + javadoc jars, signing, upload), creates the GitHub Release on the
-tag and republishes the documentation site against the tag. The tests are not re-run there - the build
-workflow verifies the same commit on every push to `main`.
+tag - attaching `bootable-test-extension-X.Y.Z.zip`, a small zip of the extension (the marketplace
+manifest plus the extension directory only, so the unpacked folder works as a
+local-directory marketplace) - and republishes the documentation site against the tag. The tests are not
+re-run there - the build workflow verifies the same commit on every push to `main`.
 
 What lands in the Central bundle is decided by the reactor, not by POM properties: the workflow deploys
 only the reusable artifacts (`core`, `cdi`, `runtime`, `libraries`, `bom`) by excluding every module below

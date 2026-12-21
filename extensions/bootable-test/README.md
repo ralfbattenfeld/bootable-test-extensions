@@ -34,6 +34,15 @@ Or from a local checkout of this repository:
 /extensions install bootable-test
 ```
 
+Or without any repository access — every release attaches `bootable-test-extension-X.Y.Z.zip`, a small
+zip containing only the marketplace manifest and this extension directory. Unpack it and point the agent
+at the unpacked folder:
+
+```text
+/extensions marketplace add /path/to/unpacked/bootable-test-extension-X.Y.Z
+/extensions install bootable-test
+```
+
 Choose **project scope** (recorded in `.junie/extensions.json`, committable for the team) or **user scope**
 (recorded in `~/.junie/extensions/extensions.json`) when prompted. Installed extensions are available in the
 running session — no restart.
